@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tour Planner</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f7f81">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a road manager's working tool — calm, quick, legible on a phone in a van.
+   IDEA: the laminated tour date sheet taped inside a road case, with a fixer on the end of the phone.
+   PICTURE: the run itself — a strip of every day, coloured by status, gaps hatched.
+   COLOUR+TYPE: white, iron black, Texas turquoise accent; Rye for the tour name, Archivo for work.
+   LAYOUT: one column, tabs for Plan / Stays / Ask, big hanging dates, sheet-style forms. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111315);--ink:light-dark(#16181b,#ecebe7);--mut:light-dark(#62666c,#9aa0a6);--line:light-dark(#e3e4e6,#2a2d31);--card:light-dark(#f6f6f5,#1a1d20);--acc:light-dark(#0f7f81,#3cc2c4);--ok:#1f8a4c;--pen:#c98a00;--pit:#2f5fb3;--trv:#6b6f75;--dec:#b3261e;--sug:#8a4fb3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,36px) max(4vw,16px);max-width:1000px;margin:0 auto}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="out">
+<style>
+header{border-top:6px solid var(--ink)}
+.tname{font-family:Rye,Georgia,serif;font-size:clamp(30px,6vw,48px);line-height:1.05;margin:6px 0 4px;text-wrap:balance}
+.sub{color:var(--mut);margin:0}
+.tallies{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0 0;padding:0;list-style:none;font-weight:600}
+.tallies b{font-size:24px;margin-right:4px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.sync{font-size:13px;color:var(--mut);margin-top:8px}
+</style>
+<header class="band">
+  <p class="sub" id="band"></p>
+  <h1 class="tname" id="tname">Tour Planner</h1>
+  <p class="sub" id="range">Loading the tour…</p>
+  <ul class="tallies" id="tallies"></ul>
+  <p class="sync" id="sync">Connecting…</p>
+</header>
+
+<style>
+.tabs{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs nav{display:flex;gap:4px;max-width:1000px;margin:0 auto;padding:0 max(4vw,16px)}
+.tabs a{flex:1;text-align:center;padding:12px 6px;font-weight:600;color:var(--mut);text-decoration:none;border-bottom:3px solid transparent;min-height:44px}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--acc)}
+.msg{font-size:14px;color:var(--acc);min-height:0;margin:0}
+</style>
+<div class="tabs"><nav><a href="#plan" data-tab="plan">Plan</a><a href="#stays" data-tab="stays">Stays</a><a href="#ask" data-tab="ask">Ask</a></nav></div>
+
+<!-- LOGIN -->
+<style>
+body.out .tabs,body.out section:not(#v-login),body.out #tallies,body.out #range{display:none!important}
+#v-login{display:none}body.out #v-login{display:block}
+.login{max-width:420px}.login h2{margin:0 0 4px;font-size:26px}
+</style>
+<section id="v-login"><div class="band"><form class="login" id="loginForm">
+  <h2>Sign in</h2><p class="sub" style="margin-bottom:14px">Use the email and password you were given for the tour planner.</p>
+  <div class="f"><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required></div>
+  <div class="f"><label for="lPass">Password</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+  <button class="pri" id="lBtn" type="submit">Sign in</button>
+  <p class="msg" id="loginMsg" role="status" style="margin-top:10px"></p>
+</form></div></section>
+
+<!-- PLAN -->
+<style>
+.stripwrap{overflow-x:auto;padding-bottom:6px}
+.strip{display:flex;gap:3px;min-width:max-content}
+.day{width:26px;display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:0;min-height:auto;cursor:pointer}
+.day i{display:block;width:26px;height:64px;border-radius:5px;background:repeating-linear-gradient(135deg,var(--line) 0 4px,transparent 4px 8px);border:1px solid var(--line)}
+.day span{font-size:11px;color:var(--mut);line-height:1}
+.day.mon span{color:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:10px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:4px 10px}
+.tools label{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:14px;margin-left:auto}
+.tools input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.list{margin:0;padding:0;list-style:none}
+.row{display:grid;grid-template-columns:86px minmax(0,1fr);gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+.dt{line-height:1}.dt b{display:block;font-size:38px;font-weight:800}.dt span{font-size:13px;color:var(--mut)}
+.ents{display:grid;gap:10px}
+.ent{background:var(--card);border-radius:12px;padding:12px 14px;border-left:5px solid var(--st,var(--line))}
+.ent h3{margin:0;font-size:18px;line-height:1.25}
+.ent .meta{color:var(--mut);font-size:14px;margin:2px 0 6px}
+.ent .ct{font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.ent .ct a{color:var(--acc)}
+.ent .nt{font-size:14px;margin:6px 0 0;white-space:pre-wrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;color:#fff;background:var(--st);border-radius:99px;padding:2px 9px;margin-left:6px;vertical-align:2px}
+.pill.sg{background:var(--sug)}
+.ent.dec h3{text-decoration:line-through;color:var(--mut)}
+.ent.sgd{outline:2px dashed var(--sug);outline-offset:-2px}
+.eact{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.eact button{min-height:36px;font-size:14px}
+.open{color:var(--mut);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.open em{font-style:normal}
+.empty{padding:28px 0;color:var(--mut);list-style:none}
+@media(max-width:600px){.row{grid-template-columns:62px minmax(0,1fr);gap:10px}.dt b{font-size:30px}}
+</style>
+<section id="v-plan">
+  <div class="band" style="padding-bottom:6px">
+    <div class="stripwrap"><div class="strip" id="strip"></div></div>
+    <div class="legend"><span><i class="dot" style="background:var(--ok)"></i>Confirmed</span><span><i class="dot" style="background:var(--pen)"></i>Pencilled</span><span><i class="dot" style="background:var(--pit)"></i>To pitch</span><span><i class="dot" style="background:var(--trv)"></i>Travel / day off</span><span><i class="dot" style="background:var(--sug)"></i>Assistant suggestion</span></div>
+    <div class="tools" style="margin-top:12px">
+      <button class="pri" id="add">+ Add date</button><button id="pdfI">Itinerary PDF</button><button id="pdfC">Contact sheet PDF</button><button id="copy">Copy summary</button><button id="set">Tour details</button>
+      <label><input type="checkbox" id="showOpen" checked> Show open dates</label>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+  </div>
+  <main class="band" style="padding-top:0"><ol class="list" id="list"><li class="empty">Loading dates…</li></ol></main>
+</section>
+
+<!-- STAYS -->
+<style>
+.filt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+.filt .f{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px;min-height:40px;cursor:pointer}
+.chip input{width:18px;height:18px;accent-color:var(--acc)}
+.stays{display:grid;gap:10px;margin-top:14px}
+.stay{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;background:var(--card);border-radius:12px;padding:12px 14px}
+.stay .dist b{display:block;font-size:26px;font-weight:800;line-height:1}
+.stay .dist span{font-size:13px;color:var(--mut)}
+.stay h3{margin:0;font-size:18px}
+.price{font-weight:800}
+.est{font-size:12px;color:var(--mut)}
+@media(max-width:700px){.filt{grid-template-columns:1fr 1fr}.stay{grid-template-columns:72px minmax(0,1fr)}.stay .dist b{font-size:22px}}
+</style>
+<section id="v-stays" hidden>
+  <div class="band">
+    <h2 style="margin:0 0 4px;font-size:26px">Places to stay</h2>
+    <p class="sub" style="margin-bottom:14px">Pick a stop, then narrow by distance and nightly price. Prices are what's been entered or the assistant's estimate – always check before booking.</p>
+    <div class="filt">
+      <div class="f"><label for="nNear">Near</label><select id="nNear"></select></div>
+      <div class="f"><label for="nDist">Within</label><select id="nDist"><option value="2">2 miles</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25" selected>25 miles</option><option value="50">50 miles</option><option value="9999">Any distance</option></select></div>
+      <div class="f"><label for="nMax">Max per night</label><input id="nMax" type="number" inputmode="decimal" min="0" step="5" placeholder="Any"></div>
+      <div class="f"><label for="nSort">Sort by</label><select id="nSort"><option value="d">Distance</option><option value="p">Price</option></select></div>
+    </div>
+    <div class="chips" id="nTypes"></div>
+    <div class="chips"><label class="chip"><input type="checkbox" id="nUnpriced" checked> Include places with no price yet</label><label class="chip"><input type="checkbox" id="nBooked"> Booked only</label></div>
+    <div class="tools" style="margin-top:12px"><button class="pri" id="addStay">+ Add a place</button><button id="askStay">Ask the assistant for places near this stop</button></div>
+    <div class="stays" id="stayList"></div>
+  </div>
+</section>
+
+<!-- ASK -->
+<style>
+.chat{display:grid;gap:12px;margin:10px 0 14px}
+.bub{padding:12px 14px;border-radius:14px;white-space:pre-wrap;max-width:92%}
+.bub.u{background:var(--acc);color:#fff;justify-self:end;border-bottom-right-radius:4px}
+.bub.a{background:var(--card);justify-self:start;border-bottom-left-radius:4px}
+.bub.n{background:none;color:var(--mut);font-size:14px;padding:0 2px}
+.comp{display:grid;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 14px;border-top:1px solid var(--line)}
+.comp textarea{width:100%;min-height:64px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);resize:vertical}
+.comp .acts{display:flex;gap:8px;flex-wrap:wrap}
+.qp{display:flex;flex-wrap:wrap;gap:6px}
+.qp button{min-height:38px;font-size:14px;border-radius:99px}
+</style>
+<section id="v-ask" hidden>
+  <div class="band">
+    <h2 style="margin:0 0 4px;font-size:26px">Talk the tour over</h2>
+    <p class="sub">The assistant sees the whole plan. It can suggest venues, alternatives and places to stay, and add them to the plan marked as suggestions for you to keep or remove. It can't browse the web, so check every venue and contact before you get in touch.</p>
+    <div class="qp" id="qp" style="margin-top:12px">
+      <button data-q="Which dates are still open? Suggest a venue that would suit us for each, with two alternatives.">Fill the open dates</button>
+      <button data-q="Look at the dates marked 'To pitch'. For each, suggest two alternative venues nearby in case they say no.">Alternatives for pitches</button>
+      <button data-q="Suggest places to stay for each night of the tour, near each stop, with a rough price per night. Add the best two for each stop.">Places to stay</button>
+      <button data-q="Check the routing: are any drives between consecutive stops too long? Flag problems and suggest fixes.">Check the routing</button>
+    </div>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="comp">
+      <label for="q" class="sub" style="font-size:14px">Your message</label>
+      <textarea id="q" placeholder="e.g. We've got nothing on Tue 3 Aug – what's around Newcastle or Durham that books Americana?"></textarea>
+      <div class="acts"><button class="pri" id="send">Send</button><button id="stop" hidden>Stop</button><button id="newChat">New chat</button></div>
+      <p class="msg" id="askMsg" role="status"></p>
+    </div>
+  </div>
+</section>
+
+<!-- SHEETS -->
+<style>
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.on{display:flex}
+.panel{background:var(--bg);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:20px max(4vw,16px) 28px}
+@media(min-width:700px){.sheet{align-items:center}.panel{border-radius:16px}}
+.panel h2{margin:0 0 12px;font-size:22px}
+.f{display:grid;gap:4px;margin-bottom:12px}
+.f label{font-size:14px;font-weight:600}
+.f input,.f select,.f textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.acts .del{margin-left:auto;color:var(--dec)}
+.hint{font-size:13px;color:var(--mut);margin:-6px 0 12px}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="fT"><form class="panel" id="form" autocomplete="off">
+  <h2 id="fT">Add a date</h2>
+  <div class="two"><div class="f"><label for="fDate">Date</label><input type="date" id="fDate" required></div><div class="f"><label for="fEnd">Until (optional)</label><input type="date" id="fEnd"></div></div>
+  <div class="two"><div class="f"><label for="fKind">Type</label><select id="fKind"><option value="gig">Gig</option><option value="festival">Festival</option><option value="support">Support slot</option><option value="travel">Travel</option><option value="off">Day off</option><option value="other">Other</option></select></div>
+  <div class="f"><label for="fStatus">Status</label><select id="fStatus"><option value="pitch">To pitch</option><option value="pencilled">Pencilled</option><option value="confirmed">Confirmed</option><option value="declined">Declined / fell through</option></select></div></div>
+  <div class="f"><label for="fVenue">Venue or what's happening</label><input id="fVenue" required placeholder="e.g. Hacketts Bar"></div>
+  <div class="two"><div class="f"><label for="fTown">Town</label><input id="fTown"></div><div class="f"><label for="fCountry">Country</label><select id="fCountry"><option>England</option><option>Ireland</option><option>Northern Ireland</option><option>Scotland</option><option>Wales</option><option>Other</option></select></div></div>
+  <div class="two"><div class="f"><label for="fDeal">Deal</label><select id="fDeal"><option value="">—</option><option>Guarantee</option><option>Door split</option><option>Guarantee + split</option><option>Venue hire</option><option>Free / promo</option></select></div><div class="f"><label for="fFee">Fee / terms</label><input id="fFee" placeholder="e.g. £250 or 70% door"></div></div>
+  <div class="two"><div class="f"><label for="fLoad">Load-in</label><input type="time" id="fLoad"></div><div class="f"><label for="fSet">Set time</label><input type="time" id="fSet"></div></div>
+  <div class="f"><label for="fContact">Contact name</label><input id="fContact"></div>
+  <div class="two"><div class="f"><label for="fPhone">Phone</label><input type="tel" id="fPhone"></div><div class="f"><label for="fEmail">Email</label><input type="email" id="fEmail"></div></div>
+  <div class="f"><label for="fStay">Where we're staying</label><input id="fStay"></div>
+  <div class="f"><label for="fLoc">Map position (lat, lng)</label><input id="fLoc" inputmode="decimal" placeholder="e.g. 51.527, -9.545"></div>
+  <p class="hint">Used to measure distances on the Stays tab. Leave blank and the assistant can fill it in.</p>
+  <div class="f"><label for="fNotes">Notes</label><textarea id="fNotes" rows="3"></textarea></div>
+  <div class="acts"><button type="submit" class="pri">Save</button><button type="button" id="cancel">Cancel</button><button type="button" class="del" id="del">Delete</button></div>
+</form></div>
+
+<div class="sheet" id="sheetH" role="dialog" aria-modal="true" aria-labelledby="hT"><form class="panel" id="formH" autocomplete="off">
+  <h2 id="hT">Add a place to stay</h2>
+  <div class="f"><label for="hName">Name</label><input id="hName" required></div>
+  <div class="two"><div class="f"><label for="hType">Type</label><select id="hType"><option value="hotel">Hotel</option><option value="bnb">B&amp;B / guesthouse</option><option value="campsite">Campsite</option><option value="hostel">Hostel</option><option value="rental">Rental / Airbnb</option><option value="other">Other</option></select></div><div class="f"><label for="hTown">Town</label><input id="hTown"></div></div>
+  <div class="f"><label for="hLoc">Map position (lat, lng)</label><input id="hLoc" inputmode="decimal" placeholder="e.g. 51.534, -9.543"></div>
+  <div class="two"><div class="f"><label for="hPrice">Price per night</label><input id="hPrice" type="number" inputmode="decimal" min="0" step="1"></div><div class="f"><label for="hCur">Currency</label><select id="hCur"><option>£</option><option>€</option><option>$</option></select></div></div>
+  <div class="two"><div class="f"><label for="hPnote">Price is</label><select id="hPnote"><option value="quoted">Quoted / checked</option><option value="estimate">An estimate</option></select></div><div class="f"><label for="hStatus">Status</label><select id="hStatus"><option value="idea">Idea</option><option value="booked">Booked</option></select></div></div>
+  <div class="two"><div class="f"><label for="hPhone">Phone</label><input id="hPhone" type="tel"></div><div class="f"><label for="hUrl">Website</label><input id="hUrl" type="url" placeholder="https://"></div></div>
+  <div class="f"><label for="hNotes">Notes</label><textarea id="hNotes" rows="3"></textarea></div>
+  <div class="acts"><button type="submit" class="pri">Save</button><button type="button" id="hCancel">Cancel</button><button type="button" class="del" id="hDel">Delete</button></div>
+</form></div>
+
+<div class="sheet" id="sheetS" role="dialog" aria-modal="true" aria-labelledby="sT"><form class="panel" id="formS">
+  <h2 id="sT">Tour details</h2>
+  <div class="f"><label for="sBand">Band</label><input id="sBand"></div>
+  <div class="f"><label for="sStyle">Sound / line-up (helps the assistant)</label><input id="sStyle" placeholder="e.g. fiddle-driven Texas western duo"></div>
+  <div class="f"><label for="sName">Tour name</label><input id="sName"></div>
+  <div class="two"><div class="f"><label for="sStart">First day</label><input type="date" id="sStart"></div><div class="f"><label for="sEnd">Last day</label><input type="date" id="sEnd"></div></div>
+  <p class="hint">Open dates are counted between these two days.</p>
+  <div class="f"><label for="sTM">Tour manager</label><input id="sTM"></div>
+  <div class="acts"><button type="submit" class="pri">Save</button><button type="button" id="sCancel">Cancel</button><button type="button" class="del" id="signOut">Sign out</button></div>
+</form></div>
+
+<div class="sheet" id="sheetQ" role="alertdialog" aria-modal="true" aria-labelledby="qT"><div class="panel">
+  <h2 id="qT">Delete this?</h2><p id="qB" class="sub"></p>
+  <div class="acts"><button class="pri" id="qYes" style="background:var(--dec);border-color:var(--dec)">Delete</button><button id="qNo">Keep it</button></div>
+</div></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+{
+const C=window.TOUR_CONFIG||{};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST={confirmed:['Confirmed','var(--ok)','#1f8a4c'],pencilled:['Pencilled','var(--pen)','#c98a00'],pitch:['To pitch','var(--pit)','#2f5fb3'],declined:['Declined','var(--dec)','#b3261e']};
+const KIND={gig:'Gig',festival:'Festival',support:'Support slot',travel:'Travel',off:'Day off',other:'Other'};
+const HT={hotel:'Hotel',bnb:'B&B',campsite:'Campsite',hostel:'Hostel',rental:'Rental',other:'Other'};
+const LS='cis-tour-planner-v1',LSC='cis-tour-chat-v1';
+let gigs={},stays={},settings={band:'',name:'Tour Planner',start:'',end:'',tm:'',style:''},sb=null,session=null,chan=null,editing=null,editingH=null,pendingDel=null;
+const ITEMS='items';
+
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const fmt=(s,o)=>pd(s).toLocaleDateString('en-GB',o);
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d)};
+const days=(a,b)=>{const out=[];if(!a||!b||a>b)return out;for(let s=a;s<=b&&out.length<400;s=addD(s,1))out.push(s);return out};
+const isTrv=g=>['travel','off'].includes(g.kind);
+const stColor=g=>g.suggested?'var(--sug)':isTrv(g)?'var(--trv)':(ST[g.status]||ST.pitch)[1];
+const stLabel=g=>isTrv(g)?KIND[g.kind]:(ST[g.status]||ST.pitch)[0];
+const list=()=>Object.values(gigs).filter(g=>g&&g.date).sort((a,b)=>(a.date+(a.set||'')).localeCompare(b.date+(b.set||'')));
+const covers=(g,s)=>s>=g.date&&s<=(g.end&&g.end>=g.date?g.end:g.date);
+const live=()=>list().filter(g=>g.status!=='declined'&&!g.suggested);
+const span=()=>{const L=list();let a=settings.start,b=settings.end;if(!a&&L.length)a=L[0].date;if(!b&&L.length)b=L.reduce((m,g)=>{const e=g.end>g.date?g.end:g.date;return e>m?e:m},L[0].date);return[a,b]};
+const openDays=()=>{const[a,b]=span(),L=live();return days(a,b).filter(s=>!L.some(g=>covers(g,s)))};
+const say=(t,id='msg')=>{$(id).textContent=t;clearTimeout(say[id]);say[id]=setTimeout(()=>$(id).textContent='',5000)};
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null};
+const parseLoc=s=>{const m=String(s||'').match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);if(!m)return[null,null];const a=+m[1],b=+m[2];return Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:[null,null]};
+const miles=(a,b,c,d)=>{const r=x=>x*Math.PI/180,R=3958.8,dl=r(c-a),dn=r(d-b);const h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const hasLoc=o=>num(o.lat)!==null&&num(o.lng)!==null&&o.lat!==''&&o.lng!=='';
+
+/* ---------- views ---------- */
+function route(){const t=['plan','stays','ask'].includes(location.hash.slice(1))?location.hash.slice(1):'plan';
+  for(const v of['plan','stays','ask'])$('v-'+v).hidden=v!==t;
+  document.querySelectorAll('[data-tab]').forEach(a=>{if(a.dataset.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(t==='stays')renderStays();if(t==='ask')renderChat();}
+addEventListener('hashchange',route);
+
+function render(){
+  $('band').textContent=settings.band||'';$('tname').textContent=settings.name||'Tour Planner';
+  const[a,b]=span(),L=list(),LV=live();
+  $('range').textContent=a&&b?`${fmt(a,{weekday:'short',day:'numeric',month:'short'})} – ${fmt(b,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}${settings.tm?' · TM '+settings.tm:''}`:'Add your first date to start the run.';
+  const D=days(a,b),OD=openDays(),n=k=>LV.filter(g=>g.status===k&&!isTrv(g)).length,sg=L.filter(g=>g.suggested).length;
+  $('tallies').innerHTML=[['confirmed','Confirmed'],['pencilled','Pencilled'],['pitch','To pitch']].map(([k,t])=>`<li><i class="dot" style="background:${ST[k][1]}"></i><b>${n(k)}</b>${t}</li>`).join('')+`<li><b>${OD.length}</b>Open dates</li>`+(sg?`<li><i class="dot" style="background:var(--sug)"></i><b>${sg}</b>Suggestions</li>`:'');
+  $('strip').innerHTML=D.map(s=>{const g=LV.filter(x=>covers(x,s));const best=['confirmed','pencilled','pitch'].map(k=>g.find(x=>x.status===k&&!isTrv(x))).find(Boolean)||g[0];const d=pd(s);
+    return `<button class="day${d.getDay()===1?' mon':''}" data-d="${s}" title="${esc(fmt(s,{weekday:'long',day:'numeric',month:'long'}))}${best?' – '+esc(best.venue):' – open'}"><i style="${best?`background:${stColor(best)};border-color:transparent`:''}"></i><span>${d.getDate()}</span></button>`}).join('');
+  const show=$('showOpen').checked,rows=[];
+  for(const s of[...new Set([...D,...L.map(g=>g.date)])].sort()){
+    const g=L.filter(x=>x.date===s),cont=LV.filter(x=>x.date<s&&covers(x,s));
+    if(!g.length&&cont.length)continue;
+    if(!g.length){if(show)rows.push(`<li class="row"><div class="dt"><b>${pd(s).getDate()}</b><span>${esc(fmt(s,{weekday:'short',month:'short'}))}</span></div><div class="open"><em>Open date</em><button data-new="${s}">+ Add</button></div></li>`);continue}
+    rows.push(`<li class="row" id="d-${s}"><div class="dt"><b>${pd(s).getDate()}</b><span>${esc(fmt(s,{weekday:'short',month:'short'}))}</span></div><div class="ents">${g.map(card).join('')}</div></li>`)}
+  $('list').innerHTML=rows.join('')||'<li class="empty">No dates yet. Tap “+ Add date” to start.</li>';
+  if(!$('v-stays').hidden)renderStays();
+}
+function card(g){
+  const t=[g.load&&'Load-in '+g.load,g.set&&'Set '+g.set].filter(Boolean).join(' · ');
+  const meta=[KIND[g.kind]||'',[g.town,g.country].filter(Boolean).join(', '),g.end&&g.end>g.date?'until '+fmt(g.end,{day:'numeric',month:'short'}):'',[g.deal,g.fee].filter(Boolean).join(': '),t].filter(Boolean).map(esc).join(' · ');
+  const ct=[g.contact&&`<span>${esc(g.contact)}</span>`,g.phone&&`<a href="tel:${esc(String(g.phone).replace(/[^\d+]/g,''))}">${esc(g.phone)}</a>`,g.email&&`<span>${esc(g.email)} <button type="button" data-cp="${esc(g.email)}" style="min-height:28px;font-size:12px;padding:0 8px">Copy</button></span>`].filter(Boolean).join('');
+  const sg=g.suggested?`<span class="pill sg">Suggestion – check details</span>`:`<span class="pill">${esc(stLabel(g))}</span>`;
+  const acts=g.suggested?`<button type="button" data-keep="${esc(g.id)}">Keep</button><button type="button" data-drop="${esc(g.id)}">Remove</button><button type="button" data-ed="${esc(g.id)}">Edit</button>`:`<button type="button" data-ed="${esc(g.id)}">Edit</button>`;
+  return `<article class="ent${g.status==='declined'?' dec':''}${g.suggested?' sgd':''}" style="--st:${stColor(g)}"><h3>${esc(g.venue)}${sg}</h3><p class="meta">${meta}</p>${ct?`<div class="ct">${ct}</div>`:''}${g.stay?`<p class="nt">Staying: ${esc(g.stay)}</p>`:''}${g.notes?`<p class="nt">${esc(g.notes)}</p>`:''}<div class="eact">${acts}</div></article>`;
+}
+
+/* ---------- stays ---------- */
+const TYPES=Object.keys(HT);
+$('nTypes').innerHTML=TYPES.map(t=>`<label class="chip"><input type="checkbox" data-ty="${t}" checked> ${HT[t]}</label>`).join('');
+function stops(){return list().filter(g=>!g.suggested&&g.status!=='declined'&&hasLoc(g))}
+function renderStays(){
+  const S=stops(),sel=$('nNear'),cur=sel.value;
+  sel.innerHTML=`<option value="">All stops</option>`+S.map(g=>`<option value="${esc(g.id)}">${esc(fmt(g.date,{day:'numeric',month:'short'})+' – '+(g.town||g.venue))}</option>`).join('');
+  if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+  const near=gigs[sel.value],maxD=+$('nDist').value,maxP=num($('nMax').value),inc=$('nUnpriced').checked,bk=$('nBooked').checked;
+  const types=new Set([...document.querySelectorAll('[data-ty]')].filter(c=>c.checked).map(c=>c.dataset.ty));
+  let rows=Object.values(stays).filter(h=>h&&h.name).map(h=>{let d=null,ref=near;
+    if(hasLoc(h)){if(near)d=miles(+near.lat,+near.lng,+h.lat,+h.lng);else{for(const g of S){const x=miles(+g.lat,+g.lng,+h.lat,+h.lng);if(d===null||x<d){d=x;ref=g}}}}
+    return{...h,_d:d,_ref:ref}});
+  rows=rows.filter(h=>types.has(h.type||'other')&&(!bk||h.status==='booked')&&(near?h._d!==null&&h._d<=maxD:(h._d===null||h._d<=maxD)));
+  rows=rows.filter(h=>{const p=num(h.price);if(p===null||h.price==='')return inc;return maxP===null||$('nMax').value===''||p<=maxP});
+  const pk=h=>{const p=num(h.price);return p===null||h.price===''?1e9:p};
+  rows.sort($('nSort').value==='p'?(a,b)=>pk(a)-pk(b):(a,b)=>(a._d??1e9)-(b._d??1e9));
+  $('stayList').innerHTML=rows.map(h=>{const p=num(h.price),pr=p!==null&&h.price!==''?`<span class="price">${esc(h.cur||'£')}${esc(p)}</span>/night${h.pnote==='estimate'?' <span class="est">(estimate)</span>':''}`:'<span class="est">No price yet</span>';
+    return `<article class="stay"${h.suggested?' style="outline:2px dashed var(--sug);outline-offset:-2px"':''}><div class="dist">${h._d!==null?`<b>${h._d<10?h._d.toFixed(1):Math.round(h._d)}</b><span>miles${!near&&h._ref?' to '+esc(h._ref.town||h._ref.venue):''}</span>`:'<span>No map position</span>'}</div>
+    <div><h3>${esc(h.name)}${h.status==='booked'?'<span class="pill" style="--st:var(--ok)">Booked</span>':''}${h.suggested?'<span class="pill sg">Suggestion – check</span>':''}</h3><p class="sub" style="font-size:14px">${esc([HT[h.type]||'',h.town].filter(Boolean).join(' · '))}</p><p style="margin:4px 0">${pr}</p>
+    <div class="ct" style="font-size:14px;display:flex;flex-wrap:wrap;gap:4px 14px">${h.phone?`<a style="color:var(--acc)" href="tel:${esc(String(h.phone).replace(/[^\d+]/g,''))}">${esc(h.phone)}</a>`:''}${/^https:\/\//.test(h.url||'')?`<a style="color:var(--acc)" href="${esc(h.url)}" target="_blank" rel="noopener">Website</a>`:''}</div>
+    ${h.notes?`<p class="nt" style="font-size:14px;margin:6px 0 0;white-space:pre-wrap">${esc(h.notes)}</p>`:''}
+    <div class="eact">${h.suggested?`<button type="button" data-hkeep="${esc(h.id)}">Keep</button><button type="button" data-hdrop="${esc(h.id)}">Remove</button>`:''}<button type="button" data-hed="${esc(h.id)}">Edit</button></div></div></article>`}).join('')||'<p class="empty">Nothing matches. Widen the distance, raise the price, or ask the assistant for ideas.</p>';
+}
+['nNear','nDist','nMax','nSort','nUnpriced','nBooked'].forEach(id=>$(id).addEventListener('input',renderStays));
+$('nTypes').addEventListener('change',renderStays);
+
+/* ---------- forms ---------- */
+const F=['date','end','kind','status','venue','town','country','deal','fee','load','set','contact','phone','email','stay','notes'];
+const fid=k=>'f'+k[0].toUpperCase()+k.slice(1);
+function openForm(g,date){
+  editing=g?g.id:null;$('fT').textContent=g?'Edit date':'Add a date';
+  for(const k of F)$(fid(k)).value=g?(g[k]??''):'';
+  $('fLoc').value=g&&hasLoc(g)?`${g.lat}, ${g.lng}`:'';
+  if(!g){$('fDate').value=date||'';$('fKind').value='gig';$('fStatus').value='pitch';$('fCountry').value='England'}
+  $('del').style.display=g?'':'none';$('sheet').classList.add('on');setTimeout(()=>$(g||date?'fVenue':'fDate').focus(),30);
+}
+const close=id=>$(id).classList.remove('on');
+const store=col=>col==='gigs'?gigs:stays;
+async function put(col,o){o.updated=Date.now();store(col)[o.id]=o;render();
+  const{error}=await sb.from(ITEMS).upsert({col,id:o.id,data:o,updated_at:new Date().toISOString()});
+  if(error)say('Couldn’t save – check your connection and try again.')}
+async function drop(col,id){delete store(col)[id];render();
+  const{error}=await sb.from(ITEMS).delete().eq('col',col).eq('id',id);
+  if(error)say('Couldn’t delete – check your connection and try again.')}
+$('form').addEventListener('submit',e=>{e.preventDefault();
+  const g={...(editing?gigs[editing]:{}),id:editing||newId('g')};
+  for(const k of F)g[k]=$(fid(k)).value.trim();
+  if(g.end&&g.end<g.date)g.end='';
+  const[la,ln]=parseLoc($('fLoc').value);g.lat=la??'';g.lng=ln??'';
+  put('gigs',g);close('sheet');say('Saved.');});
+$('cancel').onclick=()=>close('sheet');
+function askDelete(col,id,label){pendingDel=[col,id];$('qB').textContent=label;$('sheetQ').classList.add('on');$('qNo').focus()}
+$('del').onclick=()=>{const g=gigs[editing];close('sheet');askDelete('gigs',editing,(g?.venue||'This date')+(g?' – '+fmt(g.date,{day:'numeric',month:'long'}):''))};
+$('qYes').onclick=()=>{if(pendingDel)drop(...pendingDel);pendingDel=null;close('sheetQ');say('Deleted.')};
+$('qNo').onclick=()=>{close('sheetQ');pendingDel=null};
+$('add').onclick=()=>openForm(null,'');
+
+const H=['name','type','town','price','cur','pnote','status','phone','url','notes'];
+const hid=k=>'h'+({pnote:'Pnote'}[k]||k[0].toUpperCase()+k.slice(1));
+function openStay(h){editingH=h?h.id:null;$('hT').textContent=h?'Edit place':'Add a place to stay';
+  for(const k of H)$(hid(k)).value=h?(h[k]??''):'';
+  $('hLoc').value=h&&hasLoc(h)?`${h.lat}, ${h.lng}`:'';
+  if(!h){$('hType').value='hotel';$('hCur').value='£';$('hPnote').value='quoted';$('hStatus').value='idea';const n=gigs[$('nNear').value];if(n){$('hTown').value=n.town||''}}
+  $('hDel').style.display=h?'':'none';$('sheetH').classList.add('on');setTimeout(()=>$('hName').focus(),30)}
+$('formH').addEventListener('submit',e=>{e.preventDefault();
+  const h={...(editingH?stays[editingH]:{}),id:editingH||newId('h')};for(const k of H)h[k]=$(hid(k)).value.trim();
+  if(h.url&&!/^https:\/\//.test(h.url))h.url='';
+  const[la,ln]=parseLoc($('hLoc').value);h.lat=la??'';h.lng=ln??'';put('stays',h);close('sheetH');say('Saved.')});
+$('hCancel').onclick=()=>close('sheetH');
+$('hDel').onclick=()=>{const h=stays[editingH];close('sheetH');askDelete('stays',editingH,h?.name||'This place')};
+$('addStay').onclick=()=>openStay(null);
+$('askStay').onclick=()=>{const n=gigs[$('nNear').value];$('q').value=n?`Suggest places to stay near ${n.venue}, ${n.town||''} for the night of ${fmt(n.date,{weekday:'long',day:'numeric',month:'long'})}. Mix of budget and comfortable, plus a campsite if there's one nearby. Add the best few.`:'Suggest places to stay for each night of the tour, near each stop. Add the best two for each stop.';location.hash='ask';setTimeout(()=>$('q').focus(),50)};
+
+$('set').onclick=()=>{$('sBand').value=settings.band||'';$('sStyle').value=settings.style||'';$('sName').value=settings.name||'';$('sStart').value=settings.start||'';$('sEnd').value=settings.end||'';$('sTM').value=settings.tm||'';$('sheetS').classList.add('on');$('sName').focus()};
+$('sCancel').onclick=()=>close('sheetS');
+$('formS').addEventListener('submit',async e=>{e.preventDefault();
+  settings={band:$('sBand').value.trim(),style:$('sStyle').value.trim(),name:$('sName').value.trim(),start:$('sStart').value,end:$('sEnd').value,tm:$('sTM').value.trim()};
+  render();close('sheetS');const{error}=await sb.from(ITEMS).upsert({col:'tour',id:'settings',data:settings,updated_at:new Date().toISOString()});if(error)say('Couldn’t save tour details.')});
+$('signOut').onclick=async()=>{close('sheetS');await sb.auth.signOut()};
+$('showOpen').onchange=render;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')['sheet','sheetH','sheetS','sheetQ'].forEach(close)});
+for(const id of['sheet','sheetH','sheetS','sheetQ'])$(id).addEventListener('click',e=>{if(e.target.id===id)close(id)});
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-ed],[data-new],[data-d],[data-cp],[data-keep],[data-drop],[data-hed],[data-hkeep],[data-hdrop],[data-q]');if(!t)return;
+  const d=t.dataset;
+  if(d.ed)openForm(gigs[d.ed]);else if(d.new)openForm(null,d.new);
+  else if(d.keep){const g={...gigs[d.keep]};delete g.suggested;put('gigs',g);say('Kept – it’s now a normal “To pitch” date.')}
+  else if(d.drop)drop('gigs',d.drop);
+  else if(d.hed)openStay(stays[d.hed]);
+  else if(d.hkeep){const h={...stays[d.hkeep]};delete h.suggested;put('stays',h)}
+  else if(d.hdrop)drop('stays',d.hdrop);
+  else if(d.q){$('q').value=d.q;send()}
+  else if(d.cp){try{await navigator.clipboard.writeText(d.cp);say('Email copied.')}catch(_){say(d.cp)}}
+  else if(d.d){const r=$('d-'+d.d);if(r)r.scrollIntoView({behavior:'smooth',block:'start'});else openForm(null,d.d)}
+});
+
+/* ---------- summary + PDF ---------- */
+function summary(){const[a,b]=span(),L=live();
+  const lines=[`${settings.band||''} – ${settings.name||''}`.trim(),a&&b?`${fmt(a,{day:'numeric',month:'short'})} – ${fmt(b,{day:'numeric',month:'short',year:'numeric'})}`:'',''];
+  for(const g of L)lines.push(`${fmt(g.date,{weekday:'short',day:'numeric',month:'short'})}${g.end>g.date?'–'+fmt(g.end,{day:'numeric',month:'short'}):''}  ${g.venue}${g.town?', '+g.town:''}  [${stLabel(g)}]${g.set?'  set '+g.set:''}`);
+  const o=openDays();if(o.length)lines.push('','Open dates: '+o.map(s=>fmt(s,{day:'numeric',month:'short'})).join(', '));return lines.join('\n')}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());say('Summary copied – paste it into a message or email.')}catch(_){say('Copy was blocked by the browser.')}};
+let libs=null;
+const load=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+const getPdf=()=>libs||(libs=load('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js').then(()=>load('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js')));
+async function makePdf(kind){say('Building the PDF…');
+  try{await getPdf()}catch(e){libs=null;say('Couldn’t load the PDF maker – check your connection.');return}
+  const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),[a,b]=span(),L=live();
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(`${settings.band||''} – ${settings.name||''}`.trim(),14,16);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(100);
+  doc.text(`${kind==='i'?'Itinerary':'Contact sheet'}${a&&b?' · '+fmt(a,{day:'numeric',month:'short'})+' – '+fmt(b,{day:'numeric',month:'short',year:'numeric'}):''}${settings.tm?' · TM '+settings.tm:''} · printed ${new Date().toLocaleDateString('en-GB')}`,14,22);
+  const col=g=>{const h=isTrv(g)?'#6b6f75':(ST[g.status]||ST.pitch)[2];return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
+  let head,body,rowsG=[];
+  if(kind==='i'){body=[];const D=days(a,b);
+    for(const s of D.length?D:[...new Set(L.map(g=>g.date))]){const g=L.filter(x=>x.date===s);
+      if(g.length)for(const x of g){rowsG.push(x);body.push([fmt(s,{weekday:'short',day:'numeric',month:'short'})+(x.end>x.date?' – '+fmt(x.end,{day:'numeric',month:'short'}):''),x.venue,[x.town,x.country].filter(Boolean).join(', '),stLabel(x),[x.deal,x.fee].filter(Boolean).join(': '),[x.load&&'Load '+x.load,x.set&&'Set '+x.set].filter(Boolean).join(' · '),x.stay||''])}
+      else if(!L.some(x=>covers(x,s))){rowsG.push(null);body.push([fmt(s,{weekday:'short',day:'numeric',month:'short'}),'Open','','','','',''])}}
+    head=[['Date','Venue / what','Where','Status','Deal','Times','Staying']];
+  }else{rowsG=L.filter(g=>g.contact||g.phone||g.email);body=rowsG.map(x=>[fmt(x.date,{day:'numeric',month:'short'}),x.venue,x.town||'',x.contact||'',x.phone||'',x.email||'',x.notes||'']);head=[['Date','Venue','Town','Contact','Phone','Email','Notes']]}
+  doc.autoTable({head,body,startY:28,styles:{fontSize:9,cellPadding:2.2,overflow:'linebreak'},headStyles:{fillColor:[22,24,27]},alternateRowStyles:{fillColor:[246,246,245]},
+    didParseCell:c=>{if(c.section==='body'){const g=rowsG[c.row.index];if(!g){c.cell.styles.textColor=[150,150,150];c.cell.styles.fontStyle='italic'}else if(kind==='i'&&c.column.index===3){c.cell.styles.textColor=col(g);c.cell.styles.fontStyle='bold'}}}});
+  const name=`${(settings.band||'tour').replace(/\W+/g,'-')}-${kind==='i'?'itinerary':'contacts'}.pdf`;
+  try{doc.save(name);say('PDF ready: '+name)}catch(e){say('The download was blocked by the browser.')}}
+$('pdfI').onclick=()=>makePdf('i');$('pdfC').onclick=()=>makePdf('c');
+
+/* ---------- assistant ---------- */
+let turns=[],ctl=null;
+try{turns=JSON.parse(localStorage.getItem(LSC)||'[]').filter(t=>t&&t.role&&t.content)}catch(e){turns=[]}
+const saveChat=()=>{try{localStorage.setItem(LSC,JSON.stringify(turns.slice(-30)))}catch(e){}};
+function renderChat(extra){
+  const c=$('chat');c.innerHTML='';
+  if(!turns.length&&!extra){const p=document.createElement('p');p.className='bub n';p.textContent='Ask anything about the run – or tap one of the starters above.';c.append(p)}
+  for(const t of turns){const p=document.createElement('div');p.className='bub '+(t.role==='user'?'u':'a');p.textContent=t.content;c.append(p)}
+  if(extra)c.append(extra);
+}
+function context(){
+  const g=list().map(x=>({id:x.id,date:x.date,until:x.end||undefined,type:x.kind,venue:x.venue,town:x.town,country:x.country,status:x.suggested?'suggestion':x.status,deal:x.deal||undefined,fee:x.fee||undefined,lat:hasLoc(x)?+x.lat:undefined,lng:hasLoc(x)?+x.lng:undefined}));
+  const h=Object.values(stays).map(x=>({name:x.name,type:x.type,town:x.town,price:x.price?`${x.cur||'£'}${x.price}${x.pnote==='estimate'?' (est)':''}`:undefined,status:x.suggested?'suggestion':x.status}));
+  return `You are the tour-planning assistant inside a shared tour planner app, talking with the band's tour manager or crew.
+Band: ${settings.band}. Sound: ${settings.style||'not given'}. Tour: ${settings.name}, ${span().join(' to ')}. Tour manager: ${settings.tm||'not given'}. Today is ${new Date().toLocaleDateString('en-GB')}.
+Current plan (JSON): ${JSON.stringify(g)}
+Open dates: ${openDays().join(', ')||'none'}
+Places to stay already listed: ${JSON.stringify(h)}
+
+How to work:
+- Be practical and brief, like a good booking agent. Use UK English and the local currency (GBP in the UK, EUR in Ireland).
+- You cannot browse the web, so your knowledge of venues may be out of date. Say so plainly when it matters. Never invent phone numbers, emails or exact prices: leave contact fields empty unless you are confident, and give prices only as rough ranges marked as estimates.
+- Suggest venues that genuinely suit the band's sound and size: small listening rooms, folk clubs, roots pubs, arts centres, festivals.
+- When you suggest a venue or a place to stay the user may want, save it with the add_venue_suggestion or add_stay_suggestion tool so it appears in the app for them to keep or remove. Include approximate lat/lng for the town so distances work. Don't save more than about 8 items per reply.
+- If a stop in the plan has no lat/lng, you may set it with set_stop_location.
+- After using tools, say briefly what you added and remind them to check details before contacting anyone.`;
+}
+const TOOLS=[
+ {name:'add_venue_suggestion',description:'Save a suggested venue for a date to the plan, marked as a suggestion the user can keep or remove. Returns "saved".',inputSchema:{type:'object',properties:{date:{type:'string',description:'YYYY-MM-DD'},venue:{type:'string'},town:{type:'string'},country:{type:'string'},why:{type:'string',description:'One line on why it fits'},kind:{type:'string',enum:['gig','festival','support']},contact:{type:'string'},phone:{type:'string'},email:{type:'string'},lat:{type:'number'},lng:{type:'number'}},required:['date','venue','town','why']},
+  execute(i){const date=String(i.date||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('date must be YYYY-MM-DD');
+   const g={id:newId('s'),date,end:'',kind:['gig','festival','support'].includes(i.kind)?i.kind:'gig',status:'pitch',venue:String(i.venue||'').slice(0,120),town:String(i.town||'').slice(0,80),country:String(i.country||'').slice(0,40),deal:'',fee:'',load:'',set:'',contact:String(i.contact||'').slice(0,80),phone:String(i.phone||'').slice(0,40),email:String(i.email||'').slice(0,120),stay:'',notes:'Suggested by the assistant: '+String(i.why||'').slice(0,300)+'\nCheck the venue and contact details before getting in touch.',suggested:true,lat:num(i.lat)??'',lng:num(i.lng)??''};
+   put('gigs',g);return'saved'}},
+ {name:'add_stay_suggestion',description:'Save a suggested place to stay, marked as a suggestion the user can keep or remove. Returns "saved".',inputSchema:{type:'object',properties:{name:{type:'string'},type:{type:'string',enum:['hotel','bnb','campsite','hostel','rental','other']},town:{type:'string'},lat:{type:'number'},lng:{type:'number'},price_per_night:{type:'number',description:'Rough typical price for the room or pitch, as an estimate'},currency:{type:'string',enum:['£','€']},why:{type:'string'},phone:{type:'string'}},required:['name','type','town','lat','lng','why']},
+  execute(i){const h={id:newId('t'),name:String(i.name||'').slice(0,120),type:HT[i.type]?i.type:'other',town:String(i.town||'').slice(0,80),price:num(i.price_per_night)??'',cur:i.currency==='€'?'€':'£',pnote:'estimate',status:'idea',phone:String(i.phone||'').slice(0,40),url:'',notes:'Suggested by the assistant: '+String(i.why||'').slice(0,300),suggested:true,lat:num(i.lat)??'',lng:num(i.lng)??''};
+   put('stays',h);return'saved'}},
+ {name:'set_stop_location',description:'Set the map position of a stop already in the plan, by its id. Returns "saved".',inputSchema:{type:'object',properties:{id:{type:'string'},lat:{type:'number'},lng:{type:'number'}},required:['id','lat','lng']},
+  execute(i){const g=gigs[String(i.id)];if(!g)throw new Error('no stop with that id');const la=num(i.lat),ln=num(i.lng);if(la===null||ln===null)throw new Error('lat/lng must be numbers');put('gigs',{...g,lat:la,lng:ln});return'saved'}}
+];
+const TOOLDEFS=TOOLS.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
+async function relay(system,messages,signal){
+  const r=await fetch(C.assistantUrl,{method:'POST',signal,headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token},body:JSON.stringify({system,messages,tools:TOOLDEFS})});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const err=new Error((j&&j.error&&(j.error.message||j.error))||('error '+r.status));err.status=r.status;throw err}
+  return j||{};
+}
+async function send(){
+  const q=$('q').value.trim();if(!q||ctl)return;
+  if(!C.assistantUrl){say('The assistant isn’t set up yet – the relay address in config.js is empty.','askMsg');return}
+  if(!session){say('Sign in first.','askMsg');return}
+  turns.push({role:'user',content:q});$('q').value='';saveChat();
+  const bub=document.createElement('div');bub.className='bub a';bub.textContent='Thinking…';renderChat(bub);bub.scrollIntoView({block:'nearest'});
+  ctl=new AbortController();$('send').disabled=true;$('stop').hidden=false;
+  const msgs=turns.slice(-16).map(t=>({role:t.role,content:t.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+  let out='';
+  try{
+    for(let round=0;round<6;round++){
+      const r=await relay(context(),msgs,ctl.signal),blocks=Array.isArray(r.content)?r.content:[];
+      const txt=blocks.filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+      if(txt){out+=(out?'\n\n':'')+txt;bub.textContent=out}
+      const uses=blocks.filter(b=>b.type==='tool_use');
+      if(r.stop_reason!=='tool_use'||!uses.length){if(r.stop_reason==='max_tokens')out+='\n\n(Cut short – ask for less at a time.)';break}
+      msgs.push({role:'assistant',content:blocks});
+      const results=[];
+      for(const u of uses){const t=TOOLS.find(x=>x.name===u.name);let c,bad=false;
+        try{if(!t)throw new Error('unknown tool');c=String(await t.execute(u.input||{}))}catch(e){c=String(e.message||e);bad=true}
+        results.push({type:'tool_result',tool_use_id:u.id,content:c,...(bad?{is_error:true}:{})})}
+      msgs.push({role:'user',content:results});
+      bub.textContent=(out?out+'\n\n':'')+'Adding to the plan…';
+    }
+    turns.push({role:'assistant',content:out||'(No reply – try asking again.)'});
+  }catch(e){
+    if(e.name==='AbortError'){if(out)turns.push({role:'assistant',content:out+'\n\n(Stopped.)'});else{turns.pop();$('q').value=q}}
+    else{
+      if(out)turns.push({role:'assistant',content:out+'\n\n(Interrupted.)'});else{turns.pop();$('q').value=q}
+      const m={401:'Your sign-in has expired – sign out and back in.',403:'This page isn’t allowed to use the assistant – check the relay settings.',429:'The assistant is busy or has hit its spending limit – try again later.',529:'Claude is overloaded right now – try again in a minute.'}[e.status];
+      say(m||'The assistant couldn’t answer ('+e.message+').','askMsg');
+    }
+  }finally{ctl=null;$('send').disabled=false;$('stop').hidden=true;saveChat();renderChat()}
+}
+$('send').onclick=send;$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))send()});
+$('stop').onclick=()=>ctl?.abort();
+$('newChat').onclick=()=>{if(ctl)ctl.abort();turns=[];saveChat();renderChat()};
+
+/* ---------- start ---------- */
+function apply(row,del){if(!row||!row.col)return;
+  if(row.col==='tour'&&row.id==='settings'){if(!del&&row.data)settings={...settings,...row.data}}
+  else if(row.col==='gigs'||row.col==='stays'){const S=store(row.col);if(del)delete S[row.id];else if(row.data&&(row.data.date||row.data.name))S[row.id]={...row.data,id:row.id}}}
+async function loadAll(){
+  $('sync').textContent='Loading the plan…';
+  const{data,error}=await sb.from(ITEMS).select('col,id,data');
+  if(error){$('sync').textContent='Couldn’t load the plan – check your connection and reload.';return}
+  gigs={};stays={};for(const r of data||[])apply(r);render();
+  $('sync').textContent='Shared plan · signed in as '+(session?.user?.email||'')+' · updates live';
+  if(chan)sb.removeChannel(chan);
+  chan=sb.channel('tour-items').on('postgres_changes',{event:'*',schema:'public',table:ITEMS},p=>{if(p.eventType==='DELETE')apply(p.old,true);else apply(p.new);render()}).subscribe();
+}
+function signedOut(){document.body.classList.add('out');gigs={};stays={};if(chan&&sb){sb.removeChannel(chan);chan=null}render();$('sync').textContent='';}
+async function init(){
+  route();
+  if(!C.supabaseUrl||!C.supabaseKey||!window.supabase){$('loginMsg').textContent='This planner isn’t connected yet – config.js still needs filling in.';$('lBtn').disabled=true;$('range').textContent='';return}
+  sb=window.supabase.createClient(C.supabaseUrl,C.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true}});
+  sb.auth.onAuthStateChange((ev,s)=>{const was=session;session=s;
+    if(s&&!was){document.body.classList.remove('out');route();setTimeout(loadAll,0)}
+    else if(!s&&was!==undefined){signedOut()}});
+  const{data}=await sb.auth.getSession();if(!data.session)signedOut();
+}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb)return;
+  $('lBtn').disabled=true;$('loginMsg').textContent='Signing in…';
+  const{error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
+  $('lBtn').disabled=false;$('loginMsg').textContent=error?'That email and password didn’t match. Check them and try again.':'';if(!error)$('lPass').value=''});
+init();
+}
+</script>
+</body>
+</html>
