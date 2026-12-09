@@ -107,7 +107,7 @@ body.out .tabs,body.out section:not(#v-login),body.out #tallies,body.out #range{
     <div class="stripwrap"><div class="strip" id="strip"></div></div>
     <div class="legend"><span><i class="dot" style="background:var(--ok)"></i>Confirmed</span><span><i class="dot" style="background:var(--pen)"></i>Pencilled</span><span><i class="dot" style="background:var(--pit)"></i>To pitch</span><span><i class="dot" style="background:var(--trv)"></i>Travel / day off</span><span><i class="dot" style="background:var(--sug)"></i>Assistant suggestion</span></div>
     <div class="tools" style="margin-top:12px">
-      <button class="pri" id="add">+ Add date</button><button id="pdfI">Itinerary PDF</button><button id="pdfC">Contact sheet PDF</button><button id="copy">Copy summary</button><button id="set">Tour details</button>
+      <button class="pri" id="add">+ Add date</button><button id="pdfI">Itinerary PDF</button><button id="pdfC">Contact sheet PDF</button><button id="copy">Copy summary</button><button id="set">Tour details</button><button id="posterBtn">Tour poster</button><button id="cardBtn">My contact card</button>
       <label><input type="checkbox" id="showOpen" checked> Show open dates</label>
     </div>
     <p class="msg" id="msg" role="status"></p>
@@ -172,6 +172,37 @@ body.out .tabs,body.out section:not(#v-login),body.out #tallies,body.out #range{
     <p class="msg" id="mMsg" role="status"></p>
     <div class="mrow mhead"><span>Date</span><span>What</span><span class="amt">Amount</span><span class="run">Running total</span></div>
     <div id="mList"></div>
+  </div>
+</section>
+
+<!-- POSTER -->
+<style>
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin-top:12px}
+.pgrid .f{margin:0}
+.pwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:20px;align-items:start;margin-top:14px}
+#pCanvas{width:100%;height:auto;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.25);display:block}
+@media(max-width:800px){.pwrap{grid-template-columns:1fr}.pgrid{grid-template-columns:1fr 1fr}}
+</style>
+<section id="v-poster" hidden>
+  <div class="band">
+    <p style="margin:0 0 8px"><a href="#plan" style="color:var(--acc);font-weight:600">← Back to the plan</a></p>
+    <h2 style="margin:0 0 4px;font-size:26px">Tour poster</h2>
+    <p class="sub">Built from the dates in the plan, so it updates as gigs are booked. Pick a size and style, add a band photo if you like, then download.</p>
+    <div class="pwrap">
+      <div>
+        <div class="pgrid">
+          <div class="f"><label for="pSize">Size</label><select id="pSize"><option value="print">Print (A4 / A3)</option><option value="sq">Instagram post</option><option value="story">Instagram story</option></select></div>
+          <div class="f"><label for="pTheme">Style</label><select id="pTheme"><option value="turq">Turquoise &amp; gold</option><option value="cream">Cream &amp; rust</option><option value="night">Night</option></select></div>
+          <div class="f"><label for="pWhich">Dates</label><select id="pWhich"><option value="conf">Confirmed only</option><option value="all">Confirmed + pencilled (marked TBC)</option></select></div>
+        </div>
+        <div class="f" style="margin-top:12px"><label for="pSub">Line under the band name</label><input id="pSub" placeholder="e.g. UK &amp; Ireland Tour 2027"></div>
+        <div class="f"><label for="pFoot">Bottom line</label><input id="pFoot" placeholder="e.g. Tickets from the venues · castironshoes.com"></div>
+        <div class="f"><label for="pPhoto">Band photo (optional – stays on this device)</label><input id="pPhoto" type="file" accept="image/*"></div>
+        <div class="tools"><button class="pri" id="pPng">Download image</button><button id="pPdf">Download PDF (A4)</button><button id="pPdf3">Download PDF (A3)</button><button id="pNoPhoto" hidden>Remove photo</button></div>
+        <p class="msg" id="pMsg" role="status"></p>
+      </div>
+      <canvas id="pCanvas" width="2480" height="3508" aria-label="Tour poster preview"></canvas>
+    </div>
   </div>
 </section>
 
@@ -298,6 +329,31 @@ body.out .tabs,body.out section:not(#v-login),body.out #tallies,body.out #range{
   <div class="acts"><button type="submit" class="pri">Save</button><button type="button" id="mCancel">Cancel</button><button type="button" class="del" id="mDel">Delete</button></div>
 </form></div>
 
+<style>
+.qrbox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;background:var(--card);border-radius:12px;padding:14px}
+#qr{width:160px;height:160px;background:#fff;border-radius:8px;padding:8px;display:grid;place-items:center;font-size:13px;color:#62666c;text-align:center}
+#qr img,#qr canvas{width:144px!important;height:144px!important}
+.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);color:inherit;text-decoration:none}
+@media(max-width:520px){.qrbox{grid-template-columns:1fr;justify-items:center}}
+</style>
+<div class="sheet" id="sheetC" role="dialog" aria-modal="true" aria-labelledby="cT"><form class="panel" id="formC" autocomplete="off">
+  <h2 id="cT">My contact card</h2>
+  <p class="hint" style="margin:0 0 12px">A page with your contact details and links that you can share as a link or QR code. Anyone with it can see it, so only add what you're happy to share.</p>
+  <div class="qrbox"><div id="qr">Save your card to get its link and QR code.</div>
+    <div><p id="cLink" class="sub" style="font-size:14px;overflow-wrap:anywhere;margin:0"></p>
+      <div class="acts" style="margin-top:8px"><button type="button" class="pri" id="cShare" disabled>Share</button><button type="button" id="cCopy" disabled>Copy link</button><button type="button" id="cQr" disabled>Download QR</button><a id="cOpen" class="btnlink" target="_blank" rel="noopener" hidden>Open card</a></div></div></div>
+  <p class="msg" id="cMsg" role="status"></p>
+  <div class="f" style="margin-top:14px"><label for="cName">Name</label><input id="cName" required></div>
+  <div class="two"><div class="f"><label for="cRole">Role</label><input id="cRole" placeholder="e.g. Tour Manager"></div><div class="f"><label for="cCompany">Company</label><input id="cCompany"></div></div>
+  <div class="two"><div class="f"><label for="cPhone">Phone</label><input id="cPhone" type="tel"></div><div class="f"><label for="cEmail">Email</label><input id="cEmail" type="email"></div></div>
+  <div class="two"><div class="f"><label for="cWebsite">Website</label><input id="cWebsite" type="url" placeholder="https://"></div><div class="f"><label for="cLocation">Based in</label><input id="cLocation" placeholder="e.g. Newcastle upon Tyne"></div></div>
+  <div class="f"><label for="cBlurb">A line about you (optional)</label><textarea id="cBlurb" rows="2"></textarea></div>
+  <div class="f"><label for="cLinks">Socials and links – one per line</label><textarea id="cLinks" rows="4" placeholder="https://instagram.com/yourname&#10;LinkedIn | https://linkedin.com/in/yourname"></textarea></div>
+  <p class="hint">Paste a link on its own and the name is filled in for you, or write “Label | link”.</p>
+  <div class="f"><label for="cAccent">Colour</label><select id="cAccent"><option value="turq">Turquoise</option><option value="rust">Rust</option><option value="gold">Gold</option><option value="ink">Black</option></select></div>
+  <div class="acts"><button type="submit" class="pri">Save card</button><button type="button" id="cClose">Close</button></div>
+</form></div>
+
 <div class="sheet" id="sheetS" role="dialog" aria-modal="true" aria-labelledby="sT"><form class="panel" id="formS">
   <h2 id="sT">Tour details</h2>
   <div class="f"><label for="sBand">Band</label><input id="sBand"></div>
@@ -325,7 +381,7 @@ const ST={confirmed:['Confirmed','var(--ok)','#1f8a4c'],pencilled:['Pencilled','
 const KIND={gig:'Gig',festival:'Festival',support:'Support slot',travel:'Travel',off:'Day off',other:'Other'};
 const HT={hotel:'Hotel',bnb:'B&B',campsite:'Campsite',hostel:'Hostel',rental:'Rental',other:'Other'};
 const LS='cis-tour-planner-v1',LSC='cis-tour-chat-v1';
-let gigs={},stays={},costs={},settings={band:'',name:'Tour Planner',start:'',end:'',tm:'',style:'',rate:''},sb=null,session=null,chan=null,editing=null,editingH=null,editingM=null,pendingDel=null;
+let gigs={},stays={},costs={},cards={},settings={band:'',name:'Tour Planner',start:'',end:'',tm:'',style:'',rate:''},sb=null,session=null,chan=null,editing=null,editingH=null,editingM=null,pendingDel=null;
 const CAT={ferry:'Ferry',fuel:'Fuel & tolls',stay:'Accommodation',food:'Food & drink',hire:'Hire / equipment',other:'Other'};
 const CSTATE={estimate:'Estimate',quoted:'Quoted',paid:'Paid'};
 const DEFAULT_RATE=0.834; // £ per €, early Dec 2026 – edit on the Money tab
@@ -352,11 +408,11 @@ const miles=(a,b,c,d)=>{const r=x=>x*Math.PI/180,R=3958.8,dl=r(c-a),dn=r(d-b);co
 const hasLoc=o=>num(o.lat)!==null&&num(o.lng)!==null&&o.lat!==''&&o.lng!=='';
 
 /* ---------- views ---------- */
-const VIEWS=['plan','map','money','stays','ask'];
+const VIEWS=['plan','map','money','stays','ask','poster'];
 function route(){const t=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'plan';
   for(const v of VIEWS)$('v-'+v).hidden=v!==t;
   document.querySelectorAll('[data-tab]').forEach(a=>{if(a.dataset.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(t==='stays')renderStays();if(t==='ask')renderChat();if(t==='money')renderMoney();if(t==='map')renderMap();}
+  if(t==='stays')renderStays();if(t==='ask')renderChat();if(t==='money')renderMoney();if(t==='map')renderMap();if(t==='poster')renderPoster();}
 addEventListener('hashchange',route);
 
 function render(){
@@ -487,7 +543,7 @@ function openForm(g,date){
   $('del').style.display=g?'':'none';$('sheet').classList.add('on');setTimeout(()=>$(g||date?'fVenue':'fDate').focus(),30);
 }
 const close=id=>$(id).classList.remove('on');
-const store=col=>col==='gigs'?gigs:col==='costs'?costs:stays;
+const store=col=>col==='gigs'?gigs:col==='costs'?costs:col==='card'?cards:stays;
 async function put(col,o){o.updated=Date.now();store(col)[o.id]=o;render();
   const{error}=await sb.from(ITEMS).upsert({col,id:o.id,data:o,updated_at:new Date().toISOString()});
   if(error)say('Couldn’t save – check your connection and try again.')}
@@ -545,8 +601,8 @@ $('formS').addEventListener('submit',async e=>{e.preventDefault();
   render();close('sheetS');const{error}=await sb.from(ITEMS).upsert({col:'tour',id:'settings',data:settings,updated_at:new Date().toISOString()});if(error)say('Couldn’t save tour details.')});
 $('signOut').onclick=async()=>{close('sheetS');await sb.auth.signOut()};
 $('showOpen').onchange=render;
-document.addEventListener('keydown',e=>{if(e.key==='Escape')['sheet','sheetH','sheetS','sheetQ','sheetM'].forEach(close)});
-for(const id of['sheet','sheetH','sheetS','sheetQ','sheetM'])$(id).addEventListener('click',e=>{if(e.target.id===id)close(id)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')['sheet','sheetH','sheetS','sheetQ','sheetM','sheetC'].forEach(close)});
+for(const id of['sheet','sheetH','sheetS','sheetQ','sheetM','sheetC'])$(id).addEventListener('click',e=>{if(e.target.id===id)close(id)});
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-ed],[data-new],[data-d],[data-cp],[data-keep],[data-drop],[data-hed],[data-hkeep],[data-hdrop],[data-q],[data-cost]');if(!t)return;
   const d=t.dataset;
@@ -681,20 +737,130 @@ $('send').onclick=send;$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&
 $('stop').onclick=()=>ctl?.abort();
 $('newChat').onclick=()=>{if(ctl)ctl.abort();turns=[];saveChat();renderChat()};
 
+/* ---------- download helper ---------- */
+function dlBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+
+/* ---------- contact card ---------- */
+let qrLib=null;
+const getQr=()=>qrLib||(qrLib=load('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js').catch(e=>{qrLib=null;throw e}));
+const cardUrl=id=>new URL('card.html?c='+encodeURIComponent(id),location.href.split('#')[0]).href;
+const myCard=()=>Object.values(cards).find(c=>c&&c.owner&&c.owner===session?.user?.id);
+const LINKNAMES=[[/instagram\./,'Instagram'],[/facebook\.|fb\.com/,'Facebook'],[/tiktok\./,'TikTok'],[/(^|\.)x\.com|twitter\./,'X'],[/linkedin\./,'LinkedIn'],[/youtube\.|youtu\.be/,'YouTube'],[/spotify\./,'Spotify'],[/bandcamp\./,'Bandcamp'],[/soundcloud\./,'SoundCloud'],[/threads\./,'Threads'],[/bsky\./,'Bluesky'],[/linktr\.ee/,'Linktree'],[/wa\.me|whatsapp/,'WhatsApp']];
+function normUrl(u){u=String(u||'').trim();if(!u)return'';if(/^http:\/\//i.test(u))u='https://'+u.slice(7);if(!/^https:\/\//i.test(u)&&/^[\w-]+(\.[\w-]+)+/.test(u))u='https://'+u;return/^https:\/\/[^\s]+$/i.test(u)?u:''}
+function parseLinks(t){return String(t||'').split('\n').map(l=>l.trim()).filter(Boolean).slice(0,12).map(l=>{let label='',url=l;if(l.includes('|')){const i=l.indexOf('|');label=l.slice(0,i).trim();url=l.slice(i+1).trim()}url=normUrl(url);if(!url)return null;if(!label){let h='';try{h=new URL(url).hostname.replace(/^www\./,'')}catch(e){}label=(LINKNAMES.find(([re])=>re.test(h))||[0,h])[1]}return{label:label.slice(0,40),url}}).filter(Boolean)}
+const slug=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'card';
+async function showQr(id){
+  const url=cardUrl(id);$('cLink').textContent=url;$('cOpen').href=url;$('cOpen').hidden=false;['cShare','cCopy','cQr'].forEach(k=>$(k).disabled=false);
+  try{await getQr();$('qr').innerHTML='';new QRCode($('qr'),{text:url,width:288,height:288,colorDark:'#16181b',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}
+  catch(e){$('qr').textContent='Couldn’t draw the QR code – check your connection.';$('cQr').disabled=true}
+}
+function openCard(){
+  if(!session)return;const c=myCard();
+  $('cName').value=c?.name||'';$('cRole').value=c?.role||'';$('cCompany').value=c?.company||'';$('cPhone').value=c?.phone||'';$('cEmail').value=c?.email||session.user.email||'';
+  $('cWebsite').value=c?.website||'';$('cLocation').value=c?.location||'';$('cBlurb').value=c?.blurb||'';$('cLinks').value=(c?.links||[]).map(l=>l.label+' | '+l.url).join('\n');$('cAccent').value=c?.accent||'turq';
+  $('cMsg').textContent='';
+  if(c)showQr(c.id);else{$('qr').textContent='Save your card to get its link and QR code.';$('cLink').textContent='';$('cOpen').hidden=true;['cShare','cCopy','cQr'].forEach(k=>$(k).disabled=true)}
+  $('sheetC').classList.add('on');setTimeout(()=>$('cName').focus(),30);
+}
+$('cardBtn').onclick=openCard;$('cClose').onclick=()=>close('sheetC');
+$('formC').addEventListener('submit',async e=>{e.preventDefault();
+  const old=myCard(),name=$('cName').value.trim();if(!name)return;
+  let id=old?.id;if(!id){id=slug(name);let n=2;while(cards[id]&&cards[id].owner!==session.user.id)id=slug(name)+'-'+n++}
+  const o={...(old||{}),id,owner:session.user.id,name,role:$('cRole').value.trim(),company:$('cCompany').value.trim(),phone:$('cPhone').value.trim(),email:$('cEmail').value.trim(),
+    website:normUrl($('cWebsite').value),location:$('cLocation').value.trim(),blurb:$('cBlurb').value.trim().slice(0,240),links:parseLinks($('cLinks').value),accent:$('cAccent').value};
+  $('cWebsite').value=o.website;$('cLinks').value=o.links.map(l=>l.label+' | '+l.url).join('\n');
+  await put('card',o);$('cMsg').textContent='Saved – your card is live.';showQr(id)});
+$('cCopy').onclick=async()=>{const c=myCard();if(!c)return;try{await navigator.clipboard.writeText(cardUrl(c.id));$('cMsg').textContent='Link copied.'}catch(e){$('cMsg').textContent=cardUrl(c.id)}};
+$('cShare').onclick=async()=>{const c=myCard();if(!c)return;const url=cardUrl(c.id);
+  if(navigator.share){try{await navigator.share({title:c.name,text:[c.name,c.role,c.company].filter(Boolean).join(' · '),url})}catch(e){}}
+  else{try{await navigator.clipboard.writeText(url);$('cMsg').textContent='Sharing isn’t available here, so the link has been copied instead.'}catch(e){$('cMsg').textContent=url}}};
+$('cQr').onclick=async()=>{const c=myCard();if(!c)return;try{await getQr();const box=document.createElement('div');new QRCode(box,{text:cardUrl(c.id),width:1024,height:1024,colorDark:'#16181b',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+  const src=box.querySelector('canvas');const out=document.createElement('canvas');out.width=1152;out.height=1152;const x=out.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,1152,1152);x.drawImage(src,64,64);
+  out.toBlob(b=>dlBlob(b,slug(c.name)+'-qr-code.png'),'image/png')}catch(e){$('cMsg').textContent='Couldn’t make the QR image – check your connection.'}};
+
+/* ---------- tour poster ---------- */
+const PTHEME={turq:{bg:'#0e3a3b',ink:'#f4efe4',acc:'#e3b04b',mut:'#a9c3be'},cream:{bg:'#f1e6cf',ink:'#2a1d14',acc:'#a8432a',mut:'#7a6553'},night:{bg:'#131416',ink:'#f1ede4',acc:'#3cc2c4',mut:'#8f969c'}};
+const PSIZE={print:[2480,3508],sq:[1080,1080],story:[1080,1920]};
+const PLS='cis-poster-v1';let pPhoto=null,pTimer=null;
+try{const p=JSON.parse(localStorage.getItem(PLS)||'{}');for(const k of['pSize','pTheme','pWhich','pSub','pFoot'])if(p[k])$(k).value=p[k]}catch(e){}
+const pSave=()=>{try{localStorage.setItem(PLS,JSON.stringify(Object.fromEntries(['pSize','pTheme','pWhich','pSub','pFoot'].map(k=>[k,$(k).value]))))}catch(e){}};
+const schedPoster=()=>{clearTimeout(pTimer);pTimer=setTimeout(renderPoster,150)};
+const posterGigs=()=>{const all=$('pWhich').value==='all';return live().filter(g=>['gig','festival','support'].includes(g.kind)&&(g.status==='confirmed'||(all&&g.status==='pencilled')))};
+function pDate(g){const a=pd(g.date),wd=a.toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase(),mo=a.toLocaleDateString('en-GB',{month:'short'}).toUpperCase();
+  if(g.end&&g.end>g.date){const b=pd(g.end),mb=b.toLocaleDateString('en-GB',{month:'short'}).toUpperCase();return mb===mo?`${a.getDate()}–${b.getDate()} ${mo}`:`${a.getDate()} ${mo} – ${b.getDate()} ${mb}`}
+  return `${wd} ${a.getDate()} ${mo}`}
+function fit(ctx,text,font,size,maxW,min){let s=size;ctx.font=font(s);while(s>min&&ctx.measureText(text).width>maxW){s*=0.96;ctx.font=font(s)}return s}
+function star(ctx,cx,cy,r,col){ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.42:r;ctx.lineTo(cx+rr*Math.cos(a),cy+rr*Math.sin(a))}ctx.closePath();ctx.fillStyle=col;ctx.fill()}
+async function drawPoster(cv){
+  const[W,H]=PSIZE[$('pSize').value]||PSIZE.print;if(cv.width!==W)cv.width=W;if(cv.height!==H)cv.height=H;
+  const T=PTHEME[$('pTheme').value]||PTHEME.turq,x=cv.getContext('2d'),u=W/100,tall=H/W>1.2;
+  try{await Promise.all(['400 80px Rye','800 80px Archivo','600 80px Archivo','400 80px Archivo'].map(f=>document.fonts.load(f)))}catch(e){}
+  x.save();x.fillStyle=T.bg;x.fillRect(0,0,W,H);
+  x.strokeStyle=T.acc;x.lineWidth=u*0.55;x.strokeRect(u*3,u*3,W-u*6,H-u*6);x.lineWidth=u*0.2;x.strokeRect(u*4.3,u*4.3,W-u*8.6,H-u*8.6);
+  for(const[cx,cy]of[[u*3,u*3],[W-u*3,u*3],[u*3,H-u*3],[W-u*3,H-u*3]])star(x,cx,cy,u*1.6,T.acc);
+  const m=u*9,cw=W-2*m;let y=tall?u*12:u*9;x.textAlign='center';x.textBaseline='alphabetic';
+  // band name
+  const band=settings.band||'Tour';let lines=[band],bs=fit(x,band,s=>`400 ${s}px Rye`,u*(tall?15:12),cw,u*5);
+  if(bs<u*(tall?10:8)&&band.trim().includes(' ')){const w=band.trim().split(/\s+/);let best=[band],bd=1e9;for(let i=1;i<w.length;i++){const a=w.slice(0,i).join(' '),b=w.slice(i).join(' ');x.font=`400 100px Rye`;const d=Math.abs(x.measureText(a).width-x.measureText(b).width);if(d<bd){bd=d;best=[a,b]}}
+    lines=best;bs=Math.min(...lines.map(l=>fit(x,l,s=>`400 ${s}px Rye`,u*(tall?17:13),cw,u*5)))}
+  x.fillStyle=T.ink;x.font=`400 ${bs}px Rye`;for(const l of lines){y+=bs*0.92;x.fillText(l,W/2,y);y+=bs*0.1}
+  // subtitle
+  const sub=($('pSub').value.trim()||settings.name||'').toUpperCase();
+  if(sub){y+=u*2;x.letterSpacing=(u*0.5)+'px';const ss=fit(x,sub,s=>`800 ${s}px Archivo`,u*(tall?4.4:4),cw,u*1.8);y+=ss;x.fillStyle=T.acc;x.fillText(sub,W/2,y);x.letterSpacing='0px'}
+  // ornament
+  y+=u*3.4;x.strokeStyle=T.acc;x.lineWidth=u*0.25;x.beginPath();x.moveTo(m,y);x.lineTo(W/2-u*3,y);x.moveTo(W/2+u*3,y);x.lineTo(W-m,y);x.stroke();star(x,W/2,y,u*1.7,T.acc);y+=u*3.6;
+  // photo
+  const foot=$('pFoot').value.trim(),bottom=H-(tall?u*10:u*8)-(foot?u*5:0);
+  if(pPhoto){const ph=Math.min(H*(tall?0.28:0.3),(bottom-y)*0.42);const r=u*1.2;x.save();x.beginPath();x.roundRect(m,y,cw,ph,r);x.clip();
+    const s=Math.max(cw/pPhoto.width,ph/pPhoto.height),iw=pPhoto.width*s,ih=pPhoto.height*s;x.drawImage(pPhoto,m+(cw-iw)/2,y+(ph-ih)/2,iw,ih);x.restore();
+    x.strokeStyle=T.acc;x.lineWidth=u*0.3;x.beginPath();x.roundRect(m,y,cw,ph,r);x.stroke();y+=ph+u*4}
+  // dates
+  const G=posterGigs(),multi=new Set(G.map(g=>g.country||'')).size>1,rows=[];let lastC=null;
+  for(const g of G){if(multi&&(g.country||'')!==lastC){rows.push({h:(g.country||'').toUpperCase()});lastC=g.country||''}rows.push({g})}
+  const units=rows.reduce((t,r)=>t+(r.h?0.8:1),0),rh=Math.min(u*(tall?7.4:7),(bottom-y)/Math.max(units,1)),fs=rh*0.52,dw=cw*0.3;
+  y+=Math.max(0,(bottom-y-units*rh)*0.4);
+  if(!G.length){x.fillStyle=T.mut;x.font=`600 ${u*4}px Archivo`;x.fillText('Dates to be announced',W/2,y+u*8)}
+  for(const r of rows){
+    if(r.h){const hh=rh*0.8,cy=y+hh*0.62;x.letterSpacing=(u*0.45)+'px';x.font=`800 ${fs*0.72}px Archivo`;x.fillStyle=T.acc;x.textAlign='center';x.fillText(r.h,W/2,cy);
+      const tw=x.measureText(r.h).width/2+u*2;x.letterSpacing='0px';x.strokeStyle=T.acc;x.lineWidth=u*0.12;x.beginPath();x.moveTo(m,cy-fs*0.25);x.lineTo(W/2-tw,cy-fs*0.25);x.moveTo(W/2+tw,cy-fs*0.25);x.lineTo(W-m,cy-fs*0.25);x.stroke();y+=hh;continue}
+    const g=r.g,by=y+rh*0.64;x.textAlign='left';
+    x.fillStyle=T.acc;const ds=fit(x,pDate(g),s=>`800 ${s}px Archivo`,fs,dw-u*2,fs*0.5);x.fillText(pDate(g),m,by);
+    const bandRe=new RegExp('\\s*[–-]\\s*'+(settings.band||'@@').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'.*$','i'),venue=(g.venue||'').replace(bandRe,''),t0=(g.town||'').split(',')[0].trim(),town=t0&&!venue.toLowerCase().includes(t0.toLowerCase())?t0:'',tbc=g.status==='pencilled'?'  TBC':'',rest=(town?'  ·  '+town:'')+tbc,vw=cw-dw;
+    let vs=fs;for(;vs>fs*0.55;vs*=0.96){x.font=`600 ${vs}px Archivo`;const a=x.measureText(venue).width;x.font=`400 ${vs}px Archivo`;if(a+x.measureText(rest).width<=vw)break}
+    x.font=`600 ${vs}px Archivo`;x.fillStyle=T.ink;x.fillText(venue,m+dw,by);const vwid=x.measureText(venue).width;
+    if(rest){x.font=`400 ${vs}px Archivo`;x.fillStyle=T.mut;x.fillText(rest,m+dw+vwid,by)}
+    y+=rh}
+  // footer
+  if(foot){x.textAlign='center';x.fillStyle=T.ink;const fz=fit(x,foot,s=>`600 ${s}px Archivo`,u*3.2,cw,u*1.6);x.fillText(foot,W/2,H-(tall?u*9:u*7.2))}
+  x.restore();
+}
+let pDrawing=false;
+async function renderPoster(){if(pDrawing){schedPoster();return}pDrawing=true;try{if(!$('pSub').value&&settings.name)$('pSub').placeholder=settings.name;await drawPoster($('pCanvas'));$('pPdf').disabled=$('pPdf3').disabled=$('pSize').value!=='print'}finally{pDrawing=false}}
+for(const k of['pSize','pTheme','pWhich','pSub','pFoot'])$(k).addEventListener('input',()=>{pSave();schedPoster()});
+$('posterBtn').onclick=()=>{location.hash='poster'};
+$('pPhoto').addEventListener('change',()=>{const f=$('pPhoto').files[0];if(!f)return;const img=new Image();img.onload=()=>{pPhoto=img;$('pNoPhoto').hidden=false;schedPoster()};img.onerror=()=>{$('pMsg').textContent='That photo couldn’t be read – try a JPEG or PNG.'};img.src=URL.createObjectURL(f)});
+$('pNoPhoto').onclick=()=>{pPhoto=null;$('pPhoto').value='';$('pNoPhoto').hidden=true;schedPoster()};
+const pName=ext=>`${slug(settings.band||'tour')}-poster-${$('pSize').value}.${ext}`;
+$('pPng').onclick=async()=>{await renderPoster();$('pCanvas').toBlob(b=>{if(b){dlBlob(b,pName('png'));$('pMsg').textContent='Poster downloaded.'}else $('pMsg').textContent='Couldn’t make the image.'},'image/png')};
+async function posterPdf(fmt){$('pMsg').textContent='Building the PDF…';await renderPoster();try{await getPdf()}catch(e){libs=null;$('pMsg').textContent='Couldn’t load the PDF maker – check your connection.';return}
+  const{jsPDF}=window.jspdf,[pw,ph]=fmt==='a3'?[297,420]:[210,297],doc=new jsPDF({orientation:'portrait',unit:'mm',format:fmt});
+  doc.addImage($('pCanvas').toDataURL('image/jpeg',0.93),'JPEG',0,0,pw,ph);doc.save(pName(fmt+'.pdf').replace('.'+fmt+'.pdf','-'+fmt+'.pdf'));$('pMsg').textContent='PDF downloaded. Print at 100% / actual size.'}
+$('pPdf').onclick=()=>posterPdf('a4');$('pPdf3').onclick=()=>posterPdf('a3');
+
 /* ---------- start ---------- */
 function apply(row,del){if(!row||!row.col)return;
   if(row.col==='tour'&&row.id==='settings'){if(!del&&row.data)settings={...settings,...row.data}}
-  else if(row.col==='gigs'||row.col==='stays'||row.col==='costs'){const S=store(row.col);if(del)delete S[row.id];else if(row.data&&(row.data.date||row.data.name))S[row.id]={...row.data,id:row.id}}}
+  else if(row.col==='gigs'||row.col==='stays'||row.col==='costs'||row.col==='card'){const S=store(row.col);if(del)delete S[row.id];else if(row.data&&(row.data.date||row.data.name))S[row.id]={...row.data,id:row.id}}}
 async function loadAll(){
   $('sync').textContent='Loading the plan…';
   const{data,error}=await sb.from(ITEMS).select('col,id,data');
   if(error){$('sync').textContent='Couldn’t load the plan – check your connection and reload.';return}
-  gigs={};stays={};costs={};for(const r of data||[])apply(r);render();
+  gigs={};stays={};costs={};cards={};for(const r of data||[])apply(r);render();if(!$('v-poster').hidden)renderPoster();
   $('sync').textContent='Shared plan · signed in as '+(session?.user?.email||'')+' · updates live';
   if(chan)sb.removeChannel(chan);
-  chan=sb.channel('tour-items').on('postgres_changes',{event:'*',schema:'public',table:ITEMS},p=>{if(p.eventType==='DELETE')apply(p.old,true);else apply(p.new);render()}).subscribe();
+  chan=sb.channel('tour-items').on('postgres_changes',{event:'*',schema:'public',table:ITEMS},p=>{if(p.eventType==='DELETE')apply(p.old,true);else apply(p.new);render();if(!$('v-poster').hidden)schedPoster()}).subscribe();
 }
-function signedOut(){document.body.classList.add('out');gigs={};stays={};costs={};if(chan&&sb){sb.removeChannel(chan);chan=null}render();$('sync').textContent='';}
+function signedOut(){document.body.classList.add('out');gigs={};stays={};costs={};cards={};if(chan&&sb){sb.removeChannel(chan);chan=null}render();$('sync').textContent='';}
 async function init(){
   route();
   if(!C.supabaseUrl||!C.supabaseKey||!window.supabase){$('loginMsg').textContent='This planner isn’t connected yet – config.js still needs filling in.';$('lBtn').disabled=true;$('range').textContent='';return}
