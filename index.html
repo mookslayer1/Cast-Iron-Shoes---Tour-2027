@@ -819,14 +819,16 @@ async function drawPoster(cv){
   for(const g of G){if(multi&&(g.country||'')!==lastC){rows.push({h:(g.country||'').toUpperCase()});lastC=g.country||''}rows.push({g})}
   const units=rows.reduce((t,r)=>t+(r.h?0.8:1),0),rh=Math.min(u*(tall?7.4:7)*(H/W>1.6?1.3:1),(bottom-y)/Math.max(units,1)),fs=rh*0.52,dw=cw*0.3;
   y+=Math.max(0,(bottom-y-units*rh)*0.4);
+  const bandRe=new RegExp('\\s*[–-]\\s*'+(settings.band||'@@').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'.*$','i');
+  const parts=g=>{const venue=(g.venue||'').replace(bandRe,''),t0=(g.town||'').split(',')[0].trim(),town=t0&&!venue.toLowerCase().includes(t0.toLowerCase())?t0:'';return{venue,rest:(town?'  ·  '+town:'')+(g.status==='pencilled'?'  TBC':'')}};
+  let DS=fs,VS=fs;for(const g of G){DS=Math.min(DS,fit(x,pDate(g),s=>`800 ${s}px Archivo`,fs,dw-u*2,fs*0.5));const p=parts(g);let vs=fs;for(;vs>fs*0.55;vs*=0.96){x.font=`600 ${vs}px Archivo`;const a=x.measureText(p.venue).width;x.font=`400 ${vs}px Archivo`;if(a+x.measureText(p.rest).width<=cw-dw)break}VS=Math.min(VS,vs)}
   if(!G.length){x.fillStyle=T.mut;x.font=`600 ${u*4}px Archivo`;x.fillText('Dates to be announced',W/2,y+u*8)}
   for(const r of rows){
     if(r.h){const hh=rh*0.8,cy=y+hh*0.62;x.letterSpacing=(u*0.45)+'px';x.font=`800 ${fs*0.72}px Archivo`;x.fillStyle=T.acc;x.textAlign='center';x.fillText(r.h,W/2,cy);
       const tw=x.measureText(r.h).width/2+u*2;x.letterSpacing='0px';x.strokeStyle=T.acc;x.lineWidth=u*0.12;x.beginPath();x.moveTo(m,cy-fs*0.25);x.lineTo(W/2-tw,cy-fs*0.25);x.moveTo(W/2+tw,cy-fs*0.25);x.lineTo(W-m,cy-fs*0.25);x.stroke();y+=hh;continue}
     const g=r.g,by=y+rh*0.64;x.textAlign='left';
-    x.fillStyle=T.acc;const ds=fit(x,pDate(g),s=>`800 ${s}px Archivo`,fs,dw-u*2,fs*0.5);x.fillText(pDate(g),m,by);
-    const bandRe=new RegExp('\\s*[–-]\\s*'+(settings.band||'@@').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'.*$','i'),venue=(g.venue||'').replace(bandRe,''),t0=(g.town||'').split(',')[0].trim(),town=t0&&!venue.toLowerCase().includes(t0.toLowerCase())?t0:'',tbc=g.status==='pencilled'?'  TBC':'',rest=(town?'  ·  '+town:'')+tbc,vw=cw-dw;
-    let vs=fs;for(;vs>fs*0.55;vs*=0.96){x.font=`600 ${vs}px Archivo`;const a=x.measureText(venue).width;x.font=`400 ${vs}px Archivo`;if(a+x.measureText(rest).width<=vw)break}
+    x.fillStyle=T.acc;x.font=`800 ${DS}px Archivo`;x.fillText(pDate(g),m,by);
+    const{venue,rest}=parts(g),vs=VS;
     x.font=`600 ${vs}px Archivo`;x.fillStyle=T.ink;x.fillText(venue,m+dw,by);const vwid=x.measureText(venue).width;
     if(rest){x.font=`400 ${vs}px Archivo`;x.fillStyle=T.mut;x.fillText(rest,m+dw+vwid,by)}
     y+=rh}
