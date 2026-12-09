@@ -817,7 +817,7 @@ async function drawPoster(cv){
   // dates
   const G=posterGigs(),multi=new Set(G.map(g=>g.country||'')).size>1,rows=[];let lastC=null;
   for(const g of G){if(multi&&(g.country||'')!==lastC){rows.push({h:(g.country||'').toUpperCase()});lastC=g.country||''}rows.push({g})}
-  const units=rows.reduce((t,r)=>t+(r.h?0.8:1),0),rh=Math.min(u*(tall?7.4:7),(bottom-y)/Math.max(units,1)),fs=rh*0.52,dw=cw*0.3;
+  const units=rows.reduce((t,r)=>t+(r.h?0.8:1),0),rh=Math.min(u*(tall?7.4:7)*(H/W>1.6?1.3:1),(bottom-y)/Math.max(units,1)),fs=rh*0.52,dw=cw*0.3;
   y+=Math.max(0,(bottom-y-units*rh)*0.4);
   if(!G.length){x.fillStyle=T.mut;x.font=`600 ${u*4}px Archivo`;x.fillText('Dates to be announced',W/2,y+u*8)}
   for(const r of rows){
