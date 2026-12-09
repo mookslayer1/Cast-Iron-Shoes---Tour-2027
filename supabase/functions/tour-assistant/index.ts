@@ -3,8 +3,10 @@
 // using the ANTHROPIC_API_KEY secret, which never reaches the browser.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const ALLOWED = ["https://mookslayer1.github.io"];
-const PUBLISHABLE = "sb_publishable_nPItqZAITf8d60o5D13eEA_X89PqHJU";
+const ALLOWED = ["https://gigperfect.sjamaudio.com", "https://tourperfect.sjamaudio.com", "https://mookslayer1.github.io"];
+// Sign-ins now live in the shared SJAM Gig Perfect project.
+const AUTH_BASE = "https://bkiitzmtlcudcbqzeyom.supabase.co";
+const AUTH_KEY = "sb_publishable_pydbPczNoCEW4UWUIEuBYQ_SzGF2oTz";
 const MAX_BODY = 300_000;
 
 Deno.serve(async (req: Request) => {
@@ -30,9 +32,8 @@ Deno.serve(async (req: Request) => {
   // Only signed-in planner users may use the key.
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return json({ error: { message: "Not signed in" } }, 401);
-  const base = (Deno.env.get("SUPABASE_URL") || "").replace(/\/$/, "");
-  const who = await fetch(base + "/auth/v1/user", {
-    headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") || PUBLISHABLE, Authorization: "Bearer " + token },
+  const who = await fetch(AUTH_BASE + "/auth/v1/user", {
+    headers: { apikey: AUTH_KEY, Authorization: "Bearer " + token },
   });
   if (!who.ok) return json({ error: { message: "Sign-in expired" } }, 401);
 
