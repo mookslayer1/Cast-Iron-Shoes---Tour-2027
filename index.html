@@ -53,7 +53,7 @@ header{border-top:6px solid var(--ink)}
 .tabs a[aria-current=page]{color:var(--ink);border-color:var(--acc)}
 .msg{font-size:14px;color:var(--acc);min-height:0;margin:0}
 </style>
-<div class="tabs"><nav><a href="#plan" data-tab="plan">Plan</a><a href="#stays" data-tab="stays">Stays</a><a href="#ask" data-tab="ask">Ask</a></nav></div>
+<div class="tabs"><nav><a href="#plan" data-tab="plan">Plan</a><a href="#map" data-tab="map">Map</a><a href="#money" data-tab="money">Money</a><a href="#stays" data-tab="stays">Stays</a><a href="#ask" data-tab="ask">Ask</a></nav></div>
 
 <!-- LOGIN -->
 <style>
@@ -113,6 +113,66 @@ body.out .tabs,body.out section:not(#v-login),body.out #tallies,body.out #range{
     <p class="msg" id="msg" role="status"></p>
   </div>
   <main class="band" style="padding-top:0"><ol class="list" id="list"><li class="empty">Loading dates…</li></ol></main>
+</section>
+
+<!-- MAP -->
+<style>
+#mapBox{height:min(68vh,560px);border-radius:12px;border:1px solid var(--line);background:var(--card);margin-top:12px}
+.leaflet-container{font:14px/1.4 Archivo,system-ui,sans-serif}
+.pin{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.pin.hollow{background:#fff!important;color:var(--pit);border:3px solid var(--pit)}
+.mlist{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px}
+.mlist li{display:flex;gap:10px;align-items:baseline}
+.mlist .n{flex:0 0 26px;height:26px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center;align-self:center}
+</style>
+<section id="v-map" hidden>
+  <div class="band">
+    <h2 style="margin:0 0 4px;font-size:26px">Map</h2>
+    <p class="sub">Every date with a map position, numbered in date order. Tap a pin for the details.</p>
+    <div class="chips"><label class="chip"><input type="checkbox" id="mpPitch" checked> Show “to pitch” dates</label><label class="chip"><input type="checkbox" id="mpStays"> Show places to stay</label></div>
+    <div id="mapBox" role="region" aria-label="Tour map"></div>
+    <p class="msg" id="mapMsg" role="status" style="margin-top:8px"></p>
+    <ol class="mlist" id="mapList"></ol>
+  </div>
+</section>
+
+<!-- MONEY -->
+<style>
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.tile{background:var(--card);border-radius:12px;padding:12px 14px}
+.tile b{display:block;font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--mut)}
+.tile.net b{color:var(--ok)}.tile.net.neg b{color:var(--dec)}
+.bars{display:grid;gap:6px;margin:4px 0 6px}
+.bar{display:grid;grid-template-columns:132px minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--acc)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.mrow{display:grid;grid-template-columns:70px minmax(0,1fr) 96px 96px;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.mrow .amt,.mrow .run{text-align:right;font-variant-numeric:tabular-nums}
+.mrow .amt{font-weight:700}.mrow .in{color:var(--ok)}
+.mrow .run{color:var(--mut);font-size:14px}
+.mrow button{all:unset;cursor:pointer;color:var(--ink)}.mrow button:hover{text-decoration:underline}
+.mrow button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tag{font-size:12px;font-weight:600;border-radius:99px;padding:1px 8px;margin-left:6px;background:var(--line);color:var(--mut);white-space:nowrap}
+.tag.q{background:var(--pen);color:#fff}.tag.p{background:var(--ok);color:#fff}
+.mhead{color:var(--mut);font-size:13px;font-weight:600;border-bottom:2px solid var(--ink)}
+.rate{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);margin-left:auto}
+.rate input{width:90px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--bg)}
+@media(max-width:700px){.tiles{grid-template-columns:1fr 1fr}.mrow{grid-template-columns:56px minmax(0,1fr) 80px;}.mrow .run{display:none}.bar{grid-template-columns:118px minmax(0,1fr) 70px;font-size:13px}}
+</style>
+<section id="v-money" hidden>
+  <div class="band">
+    <h2 style="margin:0 0 4px;font-size:26px">Money</h2>
+    <p class="sub">Gig fees against what the tour costs. Grey tags are estimates: swap in real figures as things get booked. Euro amounts are converted at the rate set here.</p>
+    <div class="tiles" id="mTiles"></div>
+    <h3 style="margin:18px 0 6px;font-size:16px">Costs by type</h3>
+    <div class="bars" id="mBars"></div>
+    <div class="tools" style="margin-top:14px"><button class="pri" id="addCost">+ Add a cost</button><button id="addFee">+ Add a fee to a date</button>
+      <label class="rate" for="mRate">1 € = £<input id="mRate" type="number" step="0.001" min="0" inputmode="decimal"></label></div>
+    <p class="msg" id="mMsg" role="status"></p>
+    <div class="mrow mhead"><span>Date</span><span>What</span><span class="amt">Amount</span><span class="run">Running total</span></div>
+    <div id="mList"></div>
+  </div>
 </section>
 
 <!-- STAYS -->
@@ -204,6 +264,8 @@ body.out .tabs,body.out section:not(#v-login),body.out #tallies,body.out #range{
   <div class="f"><label for="fVenue">Venue or what's happening</label><input id="fVenue" required placeholder="e.g. Hacketts Bar"></div>
   <div class="two"><div class="f"><label for="fTown">Town</label><input id="fTown"></div><div class="f"><label for="fCountry">Country</label><select id="fCountry"><option>England</option><option>Ireland</option><option>Northern Ireland</option><option>Scotland</option><option>Wales</option><option>Other</option></select></div></div>
   <div class="two"><div class="f"><label for="fDeal">Deal</label><select id="fDeal"><option value="">—</option><option>Guarantee</option><option>Door split</option><option>Guarantee + split</option><option>Venue hire</option><option>Free / promo</option></select></div><div class="f"><label for="fFee">Fee / terms</label><input id="fFee" placeholder="e.g. £250 or 70% door"></div></div>
+  <div class="two"><div class="f"><label for="fFeeAmt">Fee for the Money tab</label><input id="fFeeAmt" type="number" inputmode="decimal" min="0" step="1" placeholder="e.g. 250"></div><div class="f"><label for="fFeeCur">Currency</label><select id="fFeeCur"><option>£</option><option>€</option></select></div></div>
+  <p class="hint">A door split? Put your best guess here and say so in Notes.</p>
   <div class="two"><div class="f"><label for="fLoad">Load-in</label><input type="time" id="fLoad"></div><div class="f"><label for="fSet">Set time</label><input type="time" id="fSet"></div></div>
   <div class="f"><label for="fContact">Contact name</label><input id="fContact"></div>
   <div class="two"><div class="f"><label for="fPhone">Phone</label><input type="tel" id="fPhone"></div><div class="f"><label for="fEmail">Email</label><input type="email" id="fEmail"></div></div>
@@ -224,6 +286,16 @@ body.out .tabs,body.out section:not(#v-login),body.out #tallies,body.out #range{
   <div class="two"><div class="f"><label for="hPhone">Phone</label><input id="hPhone" type="tel"></div><div class="f"><label for="hUrl">Website</label><input id="hUrl" type="url" placeholder="https://"></div></div>
   <div class="f"><label for="hNotes">Notes</label><textarea id="hNotes" rows="3"></textarea></div>
   <div class="acts"><button type="submit" class="pri">Save</button><button type="button" id="hCancel">Cancel</button><button type="button" class="del" id="hDel">Delete</button></div>
+</form></div>
+
+<div class="sheet" id="sheetM" role="dialog" aria-modal="true" aria-labelledby="mT"><form class="panel" id="formM" autocomplete="off">
+  <h2 id="mT">Add a cost</h2>
+  <div class="two"><div class="f"><label for="mDate">Date</label><input type="date" id="mDate" required></div><div class="f"><label for="mCat">Type</label><select id="mCat"><option value="ferry">Ferry</option><option value="fuel">Fuel &amp; tolls</option><option value="stay">Accommodation</option><option value="food">Food &amp; drink</option><option value="hire">Hire / equipment</option><option value="other">Other</option></select></div></div>
+  <div class="f"><label for="mWhat">What</label><input id="mWhat" required placeholder="e.g. Liverpool–Belfast overnight, car + 3, cabin"></div>
+  <div class="two"><div class="f"><label for="mAmt">Amount</label><input id="mAmt" type="number" inputmode="decimal" min="0" step="0.01" required></div><div class="f"><label for="mCur">Currency</label><select id="mCur"><option>£</option><option>€</option></select></div></div>
+  <div class="f"><label for="mState">This figure is</label><select id="mState"><option value="estimate">An estimate</option><option value="quoted">Quoted / booked, not paid</option><option value="paid">Paid</option></select></div>
+  <div class="f"><label for="mNotes">Notes</label><textarea id="mNotes" rows="3"></textarea></div>
+  <div class="acts"><button type="submit" class="pri">Save</button><button type="button" id="mCancel">Cancel</button><button type="button" class="del" id="mDel">Delete</button></div>
 </form></div>
 
 <div class="sheet" id="sheetS" role="dialog" aria-modal="true" aria-labelledby="sT"><form class="panel" id="formS">
@@ -253,7 +325,10 @@ const ST={confirmed:['Confirmed','var(--ok)','#1f8a4c'],pencilled:['Pencilled','
 const KIND={gig:'Gig',festival:'Festival',support:'Support slot',travel:'Travel',off:'Day off',other:'Other'};
 const HT={hotel:'Hotel',bnb:'B&B',campsite:'Campsite',hostel:'Hostel',rental:'Rental',other:'Other'};
 const LS='cis-tour-planner-v1',LSC='cis-tour-chat-v1';
-let gigs={},stays={},settings={band:'',name:'Tour Planner',start:'',end:'',tm:'',style:''},sb=null,session=null,chan=null,editing=null,editingH=null,pendingDel=null;
+let gigs={},stays={},costs={},settings={band:'',name:'Tour Planner',start:'',end:'',tm:'',style:'',rate:''},sb=null,session=null,chan=null,editing=null,editingH=null,editingM=null,pendingDel=null;
+const CAT={ferry:'Ferry',fuel:'Fuel & tolls',stay:'Accommodation',food:'Food & drink',hire:'Hire / equipment',other:'Other'};
+const CSTATE={estimate:'Estimate',quoted:'Quoted',paid:'Paid'};
+const DEFAULT_RATE=0.834; // £ per €, early Dec 2026 – edit on the Money tab
 const ITEMS='items';
 
 const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
@@ -277,10 +352,11 @@ const miles=(a,b,c,d)=>{const r=x=>x*Math.PI/180,R=3958.8,dl=r(c-a),dn=r(d-b);co
 const hasLoc=o=>num(o.lat)!==null&&num(o.lng)!==null&&o.lat!==''&&o.lng!=='';
 
 /* ---------- views ---------- */
-function route(){const t=['plan','stays','ask'].includes(location.hash.slice(1))?location.hash.slice(1):'plan';
-  for(const v of['plan','stays','ask'])$('v-'+v).hidden=v!==t;
+const VIEWS=['plan','map','money','stays','ask'];
+function route(){const t=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'plan';
+  for(const v of VIEWS)$('v-'+v).hidden=v!==t;
   document.querySelectorAll('[data-tab]').forEach(a=>{if(a.dataset.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(t==='stays')renderStays();if(t==='ask')renderChat();}
+  if(t==='stays')renderStays();if(t==='ask')renderChat();if(t==='money')renderMoney();if(t==='map')renderMap();}
 addEventListener('hashchange',route);
 
 function render(){
@@ -299,7 +375,70 @@ function render(){
     rows.push(`<li class="row" id="d-${s}"><div class="dt"><b>${pd(s).getDate()}</b><span>${esc(fmt(s,{weekday:'short',month:'short'}))}</span></div><div class="ents">${g.map(card).join('')}</div></li>`)}
   $('list').innerHTML=rows.join('')||'<li class="empty">No dates yet. Tap “+ Add date” to start.</li>';
   if(!$('v-stays').hidden)renderStays();
+  if(!$('v-money').hidden)renderMoney();
+  if(!$('v-map').hidden)renderMap();
 }
+
+/* ---------- money ---------- */
+const rate=()=>{const r=num(settings.rate);return r&&r>0?r:DEFAULT_RATE};
+const gbp=(amt,cur)=>{const a=num(amt);if(a===null)return 0;return cur==='€'?a*rate():a};
+const money=v=>(v<0?'−':'')+'£'+Math.abs(Math.round(v)).toLocaleString('en-GB');
+const orig=(amt,cur)=>`${cur||'£'}${Number(amt).toLocaleString('en-GB',{maximumFractionDigits:2})}`;
+const hasFee=g=>g.feeAmt!==undefined&&g.feeAmt!==''&&num(g.feeAmt)!==null;
+function renderMoney(){
+  $('mRate').value=settings.rate||DEFAULT_RATE;
+  const G=live().filter(g=>!isTrv(g)),C=Object.values(costs).filter(c=>c&&c.date&&c.what);
+  const fc=G.filter(g=>g.status==='confirmed'&&hasFee(g)).reduce((s,g)=>s+gbp(g.feeAmt,g.feeCur),0);
+  const fp=G.filter(g=>g.status==='pencilled'&&hasFee(g)).reduce((s,g)=>s+gbp(g.feeAmt,g.feeCur),0);
+  const ct=C.reduce((s,c)=>s+gbp(c.amount,c.cur),0),ce=C.filter(c=>c.state==='estimate').reduce((s,c)=>s+gbp(c.amount,c.cur),0);
+  const noFee=G.filter(g=>['confirmed','pencilled'].includes(g.status)&&!hasFee(g)).length,net=fc-ct;
+  $('mTiles').innerHTML=`<div class="tile"><b>${money(fc)}</b><span>Fees, confirmed dates</span></div><div class="tile"><b>${money(fp)}</b><span>Fees, pencilled dates</span></div><div class="tile"><b>${money(ct)}</b><span>Costs${ce?` (${money(ce)} estimated)`:''}</span></div><div class="tile net${net<0?' neg':''}"><b>${money(net)}</b><span>Confirmed fees minus costs</span></div>`;
+  const by={};for(const c of C)by[c.cat||'other']=(by[c.cat||'other']||0)+gbp(c.amount,c.cur);
+  const mx=Math.max(1,...Object.values(by));
+  $('mBars').innerHTML=Object.keys(CAT).filter(k=>by[k]).sort((a,b)=>by[b]-by[a]).map(k=>`<div class="bar"><span>${esc(CAT[k])}</span><i style="width:${Math.max(2,by[k]/mx*100)}%"></i><em>${money(by[k])}</em></div>`).join('')||'<p class="sub" style="font-size:14px">No costs yet.</p>';
+  const rows=[...G.filter(g=>hasFee(g)&&['confirmed','pencilled'].includes(g.status)).map(g=>({date:g.date,in:true,g})),...C.map(c=>({date:c.date,in:false,c}))].sort((a,b)=>a.date.localeCompare(b.date)||(a.in?-1:1));
+  let run=0;
+  $('mList').innerHTML=rows.map(r=>{
+    if(r.in){const g=r.g,v=gbp(g.feeAmt,g.feeCur);if(g.status==='confirmed')run+=v;
+      return `<div class="mrow"><span>${esc(fmt(r.date,{day:'numeric',month:'short'}))}</span><span><button type="button" data-ed="${esc(g.id)}">Fee: ${esc(g.venue)}</button>${g.status!=='confirmed'?'<span class="tag q">Pencilled</span>':''}${g.feeCur==='€'?` <span class="tag">${esc(orig(g.feeAmt,'€'))}</span>`:''}</span><span class="amt in">+${money(v)}</span><span class="run">${money(run)}</span></div>`}
+    const c=r.c,v=gbp(c.amount,c.cur);run-=v;
+    return `<div class="mrow"><span>${esc(fmt(r.date,{day:'numeric',month:'short'}))}</span><span><button type="button" data-cost="${esc(c.id)}">${esc(c.what)}</button><span class="tag${c.state==='quoted'?' q':c.state==='paid'?' p':''}">${esc(CSTATE[c.state]||'Estimate')}</span>${c.cur==='€'?` <span class="tag">${esc(orig(c.amount,'€'))}</span>`:''}${c.suggested?' <span class="pill sg">Suggestion</span>':''}</span><span class="amt">−${money(v)}</span><span class="run">${money(run)}</span></div>`}).join('')||'<p class="empty">Nothing yet. Add a fee to a date, or add a cost.</p>';
+  $('mMsg').textContent=noFee?`${noFee} confirmed or pencilled date${noFee>1?'s have':' has'} no fee entered yet – open the date and fill in “Fee for the Money tab”.`:'';
+}
+$('mRate').addEventListener('change',async()=>{const r=num($('mRate').value);if(!r||r<=0){say('Enter a rate like 0.834.','mMsg');return}
+  settings={...settings,rate:String(r)};render();const{error}=await sb.from(ITEMS).upsert({col:'tour',id:'settings',data:settings,updated_at:new Date().toISOString()});if(error)say('Couldn’t save the rate.','mMsg')});
+
+/* ---------- map ---------- */
+let lmap=null,llayer=null,leafletP=null;
+const getLeaflet=()=>leafletP||(leafletP=new Promise((res,rej)=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(l);load('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js').then(res,rej)}));
+const hexOf=g=>g.suggested?'#8a4fb3':isTrv(g)?'#6b6f75':(ST[g.status]||ST.pitch)[2];
+async function renderMap(){
+  try{await getLeaflet()}catch(e){leafletP=null;$('mapMsg').textContent='Couldn’t load the map – check your connection.';return}
+  const L=window.L;if(!L)return;
+  if(!lmap){lmap=L.map('mapBox',{scrollWheelZoom:false});
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:18,subdomains:'abcd',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(lmap);
+    llayer=L.layerGroup().addTo(lmap);lmap.setView([53.5,-4.5],6)}
+  setTimeout(()=>lmap.invalidateSize(),0);
+  llayer.clearLayers();
+  const pitch=$('mpPitch').checked;
+  const G=list().filter(g=>g.status!=='declined'&&!isTrv(g)&&(pitch||(!g.suggested&&g.status!=='pitch')));
+  const pos=G.filter(hasLoc),missing=G.filter(g=>!hasLoc(g)),pts=[];
+  const spots=[];pos.forEach((g,i)=>{const k=(+g.lat).toFixed(3)+','+(+g.lng).toFixed(3);let sp=spots.find(x=>x.k===k);if(!sp){sp={k,ll:[+g.lat,+g.lng],items:[]};spots.push(sp)}sp.items.push([i+1,g])});
+  for(const sp of spots){pts.push(sp.ll);
+    const n=sp.items.map(x=>x[0]),first=sp.items[0][1],firmOne=sp.items.find(([,g])=>!g.suggested&&g.status!=='pitch'),lead=(firmOne||sp.items[0])[1];
+    const hollow=!firmOne,lab=n.length===1?n[0]:(n[n.length-1]-n[0]===n.length-1?`${n[0]}–${n[n.length-1]}`:n.join(','));
+    const w=Math.max(30,14+String(lab).length*8);
+    const icon=L.divIcon({className:'',html:`<div class="pin${hollow?' hollow':''}" style="width:${w}px;border-radius:15px;background:${hexOf(lead)};${hollow?`border-color:${hexOf(lead)};color:${hexOf(lead)}`:''}">${lab}</div>`,iconSize:[w,30],iconAnchor:[w/2,15]});
+    L.marker(sp.ll,{icon,title:first.venue,alt:first.venue,zIndexOffset:hollow?0:500}).bindPopup(sp.items.map(([i,g])=>`<b>${i}. ${esc(fmt(g.date,{weekday:'short',day:'numeric',month:'short'}))}</b><br>${esc(g.venue)}${g.town?', '+esc(g.town):''}<br><span style="color:${hexOf(g)}">${esc(g.suggested?'Suggestion':stLabel(g))}</span>${hasFee(g)?' · fee '+esc(orig(g.feeAmt,g.feeCur)):''}`).join('<hr style="border:0;border-top:1px solid #ddd;margin:6px 0">')).addTo(llayer)}
+  const firm=pos.filter(g=>!g.suggested&&g.status!=='pitch').map(g=>[+g.lat,+g.lng]);
+  if(firm.length>1)L.polyline(firm,{color:'#16181b',weight:2,opacity:.55,dashArray:'2 6'}).addTo(llayer);
+  if($('mpStays').checked)for(const h of Object.values(stays))if(h&&hasLoc(h)){const ll=[+h.lat,+h.lng];pts.push(ll);
+    L.circleMarker(ll,{radius:6,color:'#fff',weight:2,fillColor:h.status==='booked'?'#1f8a4c':'#6b6f75',fillOpacity:1}).bindPopup(`<b>${esc(h.name)}</b><br>${esc(HT[h.type]||'')}${h.price!==''&&h.price!==undefined?' · '+esc((h.cur||'£')+h.price)+'/night':''}${h.status==='booked'?'<br>Booked':''}`).addTo(llayer)}
+  if(pts.length)lmap.fitBounds(pts,{padding:[30,30],maxZoom:10});
+  $('mapList').innerHTML=pos.map((g,i)=>`<li><span class="n" style="background:${hexOf(g)}">${i+1}</span><span><b>${esc(fmt(g.date,{weekday:'short',day:'numeric',month:'short'}))}</b> · ${esc(g.venue)}${g.town?', '+esc(g.town):''} <span class="sub" style="font-size:13px">${esc(g.suggested?'Suggestion':stLabel(g))}</span></span></li>`).join('');
+  $('mapMsg').textContent=missing.length?`Not on the map yet (no map position): ${missing.map(g=>g.venue).join(', ')}. Open the date and add its lat, lng – or ask the assistant to fill them in.`:'';
+}
+['mpPitch','mpStays'].forEach(id=>$(id).addEventListener('change',renderMap));
 function card(g){
   const t=[g.load&&'Load-in '+g.load,g.set&&'Set '+g.set].filter(Boolean).join(' · ');
   const meta=[KIND[g.kind]||'',[g.town,g.country].filter(Boolean).join(', '),g.end&&g.end>g.date?'until '+fmt(g.end,{day:'numeric',month:'short'}):'',[g.deal,g.fee].filter(Boolean).join(': '),t].filter(Boolean).map(esc).join(' · ');
@@ -337,17 +476,18 @@ function renderStays(){
 $('nTypes').addEventListener('change',renderStays);
 
 /* ---------- forms ---------- */
-const F=['date','end','kind','status','venue','town','country','deal','fee','load','set','contact','phone','email','stay','notes'];
+const F=['date','end','kind','status','venue','town','country','deal','fee','feeAmt','feeCur','load','set','contact','phone','email','stay','notes'];
 const fid=k=>'f'+k[0].toUpperCase()+k.slice(1);
 function openForm(g,date){
   editing=g?g.id:null;$('fT').textContent=g?'Edit date':'Add a date';
   for(const k of F)$(fid(k)).value=g?(g[k]??''):'';
   $('fLoc').value=g&&hasLoc(g)?`${g.lat}, ${g.lng}`:'';
+  if(!g||!g.feeCur)$('fFeeCur').value=g&&/ireland/i.test(g.country||'')&&!/northern/i.test(g.country||'')?'€':'£';
   if(!g){$('fDate').value=date||'';$('fKind').value='gig';$('fStatus').value='pitch';$('fCountry').value='England'}
   $('del').style.display=g?'':'none';$('sheet').classList.add('on');setTimeout(()=>$(g||date?'fVenue':'fDate').focus(),30);
 }
 const close=id=>$(id).classList.remove('on');
-const store=col=>col==='gigs'?gigs:stays;
+const store=col=>col==='gigs'?gigs:col==='costs'?costs:stays;
 async function put(col,o){o.updated=Date.now();store(col)[o.id]=o;render();
   const{error}=await sb.from(ITEMS).upsert({col,id:o.id,data:o,updated_at:new Date().toISOString()});
   if(error)say('Couldn’t save – check your connection and try again.')}
@@ -383,19 +523,35 @@ $('hDel').onclick=()=>{const h=stays[editingH];close('sheetH');askDelete('stays'
 $('addStay').onclick=()=>openStay(null);
 $('askStay').onclick=()=>{const n=gigs[$('nNear').value];$('q').value=n?`Suggest places to stay near ${n.venue}, ${n.town||''} for the night of ${fmt(n.date,{weekday:'long',day:'numeric',month:'long'})}. Mix of budget and comfortable, plus a campsite if there's one nearby. Add the best few.`:'Suggest places to stay for each night of the tour, near each stop. Add the best two for each stop.';location.hash='ask';setTimeout(()=>$('q').focus(),50)};
 
+const M=['date','cat','what','amount','cur','state','notes'];
+const mid=k=>({date:'mDate',cat:'mCat',what:'mWhat',amount:'mAmt',cur:'mCur',state:'mState',notes:'mNotes'})[k];
+function openCost(c,date){editingM=c?c.id:null;$('mT').textContent=c?'Edit cost':'Add a cost';
+  for(const k of M)$(mid(k)).value=c?(c[k]??''):'';
+  if(!c){$('mDate').value=date||'';$('mCat').value='ferry';$('mCur').value='£';$('mState').value='estimate'}
+  $('mDel').style.display=c?'':'none';$('sheetM').classList.add('on');setTimeout(()=>$(c?'mAmt':'mDate').focus(),30)}
+$('formM').addEventListener('submit',e=>{e.preventDefault();
+  const c={...(editingM?costs[editingM]:{}),id:editingM||newId('c')};for(const k of M)c[k]=$(mid(k)).value.trim();
+  delete c.suggested; // saving it means someone has looked at it
+  put('costs',c);close('sheetM');say('Saved.','mMsg')});
+$('mCancel').onclick=()=>close('sheetM');
+$('mDel').onclick=()=>{const c=costs[editingM];close('sheetM');askDelete('costs',editingM,c?.what||'This cost')};
+$('addCost').onclick=()=>openCost(null,'');
+$('addFee').onclick=()=>{const g=live().find(x=>['confirmed','pencilled'].includes(x.status)&&!isTrv(x)&&!hasFee(x));if(g){openForm(g);setTimeout(()=>$('fFeeAmt').focus(),40)}else say('Every confirmed and pencilled date already has a fee. Tap a fee below to change it.','mMsg')};
+
 $('set').onclick=()=>{$('sBand').value=settings.band||'';$('sStyle').value=settings.style||'';$('sName').value=settings.name||'';$('sStart').value=settings.start||'';$('sEnd').value=settings.end||'';$('sTM').value=settings.tm||'';$('sheetS').classList.add('on');$('sName').focus()};
 $('sCancel').onclick=()=>close('sheetS');
 $('formS').addEventListener('submit',async e=>{e.preventDefault();
-  settings={band:$('sBand').value.trim(),style:$('sStyle').value.trim(),name:$('sName').value.trim(),start:$('sStart').value,end:$('sEnd').value,tm:$('sTM').value.trim()};
+  settings={...settings,band:$('sBand').value.trim(),style:$('sStyle').value.trim(),name:$('sName').value.trim(),start:$('sStart').value,end:$('sEnd').value,tm:$('sTM').value.trim()};
   render();close('sheetS');const{error}=await sb.from(ITEMS).upsert({col:'tour',id:'settings',data:settings,updated_at:new Date().toISOString()});if(error)say('Couldn’t save tour details.')});
 $('signOut').onclick=async()=>{close('sheetS');await sb.auth.signOut()};
 $('showOpen').onchange=render;
-document.addEventListener('keydown',e=>{if(e.key==='Escape')['sheet','sheetH','sheetS','sheetQ'].forEach(close)});
-for(const id of['sheet','sheetH','sheetS','sheetQ'])$(id).addEventListener('click',e=>{if(e.target.id===id)close(id)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')['sheet','sheetH','sheetS','sheetQ','sheetM'].forEach(close)});
+for(const id of['sheet','sheetH','sheetS','sheetQ','sheetM'])$(id).addEventListener('click',e=>{if(e.target.id===id)close(id)});
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('[data-ed],[data-new],[data-d],[data-cp],[data-keep],[data-drop],[data-hed],[data-hkeep],[data-hdrop],[data-q]');if(!t)return;
+  const t=e.target.closest('[data-ed],[data-new],[data-d],[data-cp],[data-keep],[data-drop],[data-hed],[data-hkeep],[data-hdrop],[data-q],[data-cost]');if(!t)return;
   const d=t.dataset;
-  if(d.ed)openForm(gigs[d.ed]);else if(d.new)openForm(null,d.new);
+  if(d.cost)openCost(costs[d.cost]);
+  else if(d.ed)openForm(gigs[d.ed]);else if(d.new)openForm(null,d.new);
   else if(d.keep){const g={...gigs[d.keep]};delete g.suggested;put('gigs',g);say('Kept – it’s now a normal “To pitch” date.')}
   else if(d.drop)drop('gigs',d.drop);
   else if(d.hed)openStay(stays[d.hed]);
@@ -447,13 +603,15 @@ function renderChat(extra){
   if(extra)c.append(extra);
 }
 function context(){
-  const g=list().map(x=>({id:x.id,date:x.date,until:x.end||undefined,type:x.kind,venue:x.venue,town:x.town,country:x.country,status:x.suggested?'suggestion':x.status,deal:x.deal||undefined,fee:x.fee||undefined,lat:hasLoc(x)?+x.lat:undefined,lng:hasLoc(x)?+x.lng:undefined}));
+  const g=list().map(x=>({id:x.id,date:x.date,until:x.end||undefined,type:x.kind,venue:x.venue,town:x.town,country:x.country,status:x.suggested?'suggestion':x.status,deal:x.deal||undefined,fee:x.fee||undefined,fee_amount:hasFee(x)?orig(x.feeAmt,x.feeCur):undefined,lat:hasLoc(x)?+x.lat:undefined,lng:hasLoc(x)?+x.lng:undefined}));
+  const m=Object.values(costs).filter(c=>c&&c.date).map(c=>({date:c.date,type:CAT[c.cat]||c.cat,what:c.what,amount:orig(c.amount,c.cur),is:c.suggested?'suggestion':c.state}));
   const h=Object.values(stays).map(x=>({name:x.name,type:x.type,town:x.town,price:x.price?`${x.cur||'£'}${x.price}${x.pnote==='estimate'?' (est)':''}`:undefined,status:x.suggested?'suggestion':x.status}));
   return `You are the tour-planning assistant inside a shared tour planner app, talking with the band's tour manager or crew.
 Band: ${settings.band}. Sound: ${settings.style||'not given'}. Tour: ${settings.name}, ${span().join(' to ')}. Tour manager: ${settings.tm||'not given'}. Today is ${new Date().toLocaleDateString('en-GB')}.
 Current plan (JSON): ${JSON.stringify(g)}
 Open dates: ${openDays().join(', ')||'none'}
 Places to stay already listed: ${JSON.stringify(h)}
+Costs entered so far (GBP/EUR, 1 EUR = ${rate()} GBP): ${JSON.stringify(m)}
 
 How to work:
 - Be practical and brief, like a good booking agent. Use UK English and the local currency (GBP in the UK, EUR in Ireland).
@@ -461,6 +619,7 @@ How to work:
 - Suggest venues that genuinely suit the band's sound and size: small listening rooms, folk clubs, roots pubs, arts centres, festivals.
 - When you suggest a venue or a place to stay the user may want, save it with the add_venue_suggestion or add_stay_suggestion tool so it appears in the app for them to keep or remove. Include approximate lat/lng for the town so distances work. Don't save more than about 8 items per reply.
 - If a stop in the plan has no lat/lng, you may set it with set_stop_location.
+- When asked about money or costs, you can add rough cost estimates (fuel, ferries, accommodation, food) with add_cost_estimate. Always say they are estimates, and don't duplicate costs already entered.
 - After using tools, say briefly what you added and remind them to check details before contacting anyone.`;
 }
 const TOOLS=[
@@ -472,7 +631,10 @@ const TOOLS=[
   execute(i){const h={id:newId('t'),name:String(i.name||'').slice(0,120),type:HT[i.type]?i.type:'other',town:String(i.town||'').slice(0,80),price:num(i.price_per_night)??'',cur:i.currency==='€'?'€':'£',pnote:'estimate',status:'idea',phone:String(i.phone||'').slice(0,40),url:'',notes:'Suggested by the assistant: '+String(i.why||'').slice(0,300),suggested:true,lat:num(i.lat)??'',lng:num(i.lng)??''};
    put('stays',h);return'saved'}},
  {name:'set_stop_location',description:'Set the map position of a stop already in the plan, by its id. Returns "saved".',inputSchema:{type:'object',properties:{id:{type:'string'},lat:{type:'number'},lng:{type:'number'}},required:['id','lat','lng']},
-  execute(i){const g=gigs[String(i.id)];if(!g)throw new Error('no stop with that id');const la=num(i.lat),ln=num(i.lng);if(la===null||ln===null)throw new Error('lat/lng must be numbers');put('gigs',{...g,lat:la,lng:ln});return'saved'}}
+  execute(i){const g=gigs[String(i.id)];if(!g)throw new Error('no stop with that id');const la=num(i.lat),ln=num(i.lng);if(la===null||ln===null)throw new Error('lat/lng must be numbers');put('gigs',{...g,lat:la,lng:ln});return'saved'}},
+ {name:'add_cost_estimate',description:'Add a rough cost estimate to the Money tab, marked as an estimate and a suggestion. Returns "saved".',inputSchema:{type:'object',properties:{date:{type:'string',description:'YYYY-MM-DD'},category:{type:'string',enum:Object.keys(CAT)},what:{type:'string'},amount:{type:'number'},currency:{type:'string',enum:['£','€']},why:{type:'string',description:'How the estimate was worked out'}},required:['date','category','what','amount','currency']},
+  execute(i){const date=String(i.date||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('date must be YYYY-MM-DD');const a=num(i.amount);if(a===null||a<0)throw new Error('amount must be a number');
+   put('costs',{id:newId('c'),date,cat:CAT[i.category]?i.category:'other',what:String(i.what||'').slice(0,120),amount:String(Math.round(a*100)/100),cur:i.currency==='€'?'€':'£',state:'estimate',notes:'Estimated by the assistant'+(i.why?': '+String(i.why).slice(0,300):''),suggested:true});return'saved'}}
 ];
 const TOOLDEFS=TOOLS.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
 async function relay(system,messages,signal){
@@ -522,17 +684,17 @@ $('newChat').onclick=()=>{if(ctl)ctl.abort();turns=[];saveChat();renderChat()};
 /* ---------- start ---------- */
 function apply(row,del){if(!row||!row.col)return;
   if(row.col==='tour'&&row.id==='settings'){if(!del&&row.data)settings={...settings,...row.data}}
-  else if(row.col==='gigs'||row.col==='stays'){const S=store(row.col);if(del)delete S[row.id];else if(row.data&&(row.data.date||row.data.name))S[row.id]={...row.data,id:row.id}}}
+  else if(row.col==='gigs'||row.col==='stays'||row.col==='costs'){const S=store(row.col);if(del)delete S[row.id];else if(row.data&&(row.data.date||row.data.name))S[row.id]={...row.data,id:row.id}}}
 async function loadAll(){
   $('sync').textContent='Loading the plan…';
   const{data,error}=await sb.from(ITEMS).select('col,id,data');
   if(error){$('sync').textContent='Couldn’t load the plan – check your connection and reload.';return}
-  gigs={};stays={};for(const r of data||[])apply(r);render();
+  gigs={};stays={};costs={};for(const r of data||[])apply(r);render();
   $('sync').textContent='Shared plan · signed in as '+(session?.user?.email||'')+' · updates live';
   if(chan)sb.removeChannel(chan);
   chan=sb.channel('tour-items').on('postgres_changes',{event:'*',schema:'public',table:ITEMS},p=>{if(p.eventType==='DELETE')apply(p.old,true);else apply(p.new);render()}).subscribe();
 }
-function signedOut(){document.body.classList.add('out');gigs={};stays={};if(chan&&sb){sb.removeChannel(chan);chan=null}render();$('sync').textContent='';}
+function signedOut(){document.body.classList.add('out');gigs={};stays={};costs={};if(chan&&sb){sb.removeChannel(chan);chan=null}render();$('sync').textContent='';}
 async function init(){
   route();
   if(!C.supabaseUrl||!C.supabaseKey||!window.supabase){$('loginMsg').textContent='This planner isn’t connected yet – config.js still needs filling in.';$('lBtn').disabled=true;$('range').textContent='';return}
